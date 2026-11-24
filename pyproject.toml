@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools==83.0.0", "wheel==0.47.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "omnispeed"
+version = "0.1.0"
+description = "Multimodal LLM compression research, evaluation, and training framework."
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+dependencies = [
+    "PyYAML==6.0.3",
+    "typing_extensions==4.15.0",
+]
+
+[project.optional-dependencies]
+qwen3-vl = [
+    "transformers==4.57.3",
+    "qwen-vl-utils==0.0.14",
+]
+
+[project.scripts]
+omnispeed = "omnispeed.cli.main:main"
+
+[project.entry-points."lmms_eval.models"]
+omnispeed = "omnispeed.integrations.lmms_eval.plugin:get_model_manifests"
+
+[tool.setuptools.packages.find]
+include = ["omnispeed*"]
+
+[tool.setuptools.package-data]
+"omnispeed.compressors.comparison" = ["LICENSE", "NOTICE.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "gpu: opt-in tests that require a real CUDA model runtime",
+]

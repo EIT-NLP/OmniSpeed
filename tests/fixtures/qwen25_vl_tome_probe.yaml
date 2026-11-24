@@ -1,0 +1,70 @@
+experiment:
+  name: qwen25_vl_imagellm_tome_forward_probe
+  run_id: null
+  seed: 42
+
+backbone:
+  name: qwen25_vl
+  model_path: ${QWEN25_VL_MODEL_PATH}
+  model_revision: null
+  trust_remote_code: false
+  config:
+    torch_dtype: bfloat16
+    attn_implementation: flash_attention_2
+    model_load_kwargs: {local_files_only: true}
+    processor_load_kwargs:
+      local_files_only: true
+      min_pixels: 200704
+      max_pixels: 1605632
+
+pipeline:
+  stages:
+    - name: tome_image_encoder
+      enabled: true
+      placement: encoder_level
+      execution_phase: forward
+      plugin: tome
+      algorithm: tome
+      variant: tome.image.encoder_dense_boundary
+      binding: tome.image.qwen25_vl
+      method: token_compression
+      object_family: tensor_slot
+      object_subtype: image_encoder_hidden_state
+      modalities: [image]
+      conditioning_modalities: []
+      preserved_modalities: [text, video, audio]
+      coupling_policy: independent
+      media_alignment: spatial
+      operation: {type: merge, target_site: vision_block_post_attention_residual_pre_mlp}
+      criterion: {score_source: encoder_attention_key, ranking: bipartite_soft_matching}
+      schedule:
+        granularity: per_image
+        budgets: 8
+        selector: {modality: image}
+      config:
+        r: 8
+        output_r: 8
+
+analysis: {}
+train: {compression_mode: none}
+eval:
+  backend: lmms_eval
+  compression_mode: compressed
+  target: compressed
+  checkpoint_path: ${QWEN25_VL_MODEL_PATH}
+  tasks: [mme]
+  runtime_batch_size: 1
+  num_processes: 1
+  sample_limit: 2
+  generation: {}
+  args:
+    seed: [0, 1234, 1234, 1234]
+    force_simple: true
+    forward_only_probe: true
+    log_samples: true
+    verbosity: INFO
+
+data: {dataset_id: MME, dataset_commit: null, sample_split: test}
+output:
+  run_dir: ${OMNISPEED_IMAGELLM_PROBE_ROOT}/tome
+  manifest_path: ${OMNISPEED_IMAGELLM_PROBE_ROOT}/tome/manifest.json

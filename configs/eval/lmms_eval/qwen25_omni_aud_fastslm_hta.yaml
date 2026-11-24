@@ -1,0 +1,69 @@
+experiment:
+  name: qwen25_omni_audio_fastslm_hta_1p67hz
+  seed: 42
+
+backbone:
+  name: qwen25_omni
+  model_path: ${QWEN25_OMNI_MODEL_PATH}
+  trust_remote_code: false
+  config:
+    torch_dtype: bfloat16
+    attn_implementation: flash_attention_2
+    enable_talker: false
+
+pipeline:
+  stages:
+    - name: audio_fastslm_hta
+      placement: projector_level
+      execution_phase: generate
+      plugin: fastslm_hta_audio
+      algorithm: fastslm_hta_audio
+      variant: fastslm_hta_audio.audio
+      binding: fastslm_hta_audio.audio.qwen25_omni
+      method: token_compression
+      object_family: tensor_slot
+      object_subtype: audio_encoder_output_pre_projector
+      modalities: [audio]
+      target_modalities: [audio]
+      conditioning_modalities: []
+      preserved_modalities: [text, image, video]
+      coupling_policy: independent
+      media_alignment: temporal
+      token_roles: [observation]
+      operation:
+        type: distill
+        target_site: audio_encoder_output_pre_projector
+      criterion:
+        score_source: learned_hierarchical_cross_attention
+      schedule:
+        granularity: per_audio
+        # Qwen's pre-projector stream is 25 Hz; 1/15 produces the paper's
+        # target rate of approximately 1.67 speech tokens per second.
+        keep_ratio: 0.06666666666666667
+        minimum_keep_tokens: 1
+        selector: {modality: audio}
+      config:
+        stage_query_tokens: 80
+        output_query_tokens: 50
+        window_tokens: 750
+        detail_recovery_depth: 2
+        num_attention_heads: 0
+        # HTA weights are independent from the backbone path. A platform full-SFT
+        # checkpoint may be used for both variables when it contains both modules.
+        checkpoint_path: ${FASTSLM_HTA_CHECKPOINT_PATH}
+        checkpoint_strict: true
+        trainable: false
+
+analysis: {}
+train: {}
+eval:
+  backend: lmms_eval
+  runtime_mode: default
+  compression_mode: compressed
+  target: compressed
+  checkpoint_path: ${QWEN25_OMNI_MODEL_PATH}
+  tasks: [audiomarathon_omnispeed, mmau_pro, mmau_omnispeed, mmsu_omnispeed, mmar_omnispeed]
+  runtime_batch_size: 1
+  generation: {until: [], temperature: 0.0, use_cache: true}
+  args: {use_audio_in_video: false, log_samples: true}
+data: {dataset_id: null, sample_split: null}

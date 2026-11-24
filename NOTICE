@@ -1,0 +1,19 @@
+OmniSpeed
+Copyright 2026 The OmniSpeed Authors
+
+Source and reference-asset information is provided in
+omnispeed/compressors/comparison/NOTICE.md.
+
+MWOP is original research by the project author and collaborators.
+Published comparison methods are team reimplementations; a paper citation or
+matching reference repository does not by itself establish code incorporation.
+
+The project author confirms that the team generated masks with its own
+reimplementation of YOPO's heuristic analysis workflow, rather than downloading
+official masks. Precomputed masks are not included in the current release;
+users should generate masks for their own checkpoints and calibration inputs.
+YOPO method and paper attribution remain with the original authors. No new
+calibration or validation results are claimed here.
+
+Separately obtained dependencies, model weights and datasets retain their own
+terms. This notice does not grant rights to those materials.

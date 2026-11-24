@@ -1,0 +1,97 @@
+experiment:
+  name: train_aud_sft_fastslm_hta_1p67hz
+  seed: 42
+
+backbone:
+  name: qwen25_omni
+  model_path: '${QWEN25_OMNI_MODEL_PATH}'
+  trust_remote_code: false
+  config:
+    use_audio_in_video: false
+    sampling_rate: 16000
+
+pipeline:
+  stages:
+    - name: audio_fastslm_hta
+      placement: projector_level
+      execution_phase: forward
+      plugin: fastslm_hta_audio
+      algorithm: fastslm_hta_audio
+      variant: fastslm_hta_audio.audio
+      binding: fastslm_hta_audio.audio.qwen25_omni
+      method: token_compression
+      object_family: tensor_slot
+      object_subtype: audio_encoder_output_pre_projector
+      modalities: [audio]
+      target_modalities: [audio]
+      conditioning_modalities: []
+      preserved_modalities: [text, image, video]
+      coupling_policy: independent
+      media_alignment: temporal
+      token_roles: [observation]
+      operation:
+        type: distill
+        target_site: audio_encoder_output_pre_projector
+      criterion:
+        score_source: learned_hierarchical_cross_attention
+      schedule:
+        granularity: per_audio
+        keep_ratio: 0.06666666666666667
+        minimum_keep_tokens: 1
+        selector: {modality: audio}
+      config:
+        stage_query_tokens: 80
+        output_query_tokens: 50
+        window_tokens: 750
+        detail_recovery_depth: 2
+        num_attention_heads: 0
+        checkpoint_strict: true
+        trainable: true
+
+train:
+  backend: ms_swift
+  compression_mode: compressed
+  runtime_mode: default
+  max_steps: null
+  args:
+    datasets: ['${OMNISPEED_TRAIN_DATASET}']
+    system: 'You are an audio understanding model that answers multiple choice questions based on audio content.'
+    trainable_branch: thinker
+    enable_audio_output: false
+    tuner_type: lora
+    lora_rank: 8
+    lora_alpha: 32
+    target_modules: [all-linear]
+    modules_to_save: [_omnispeed_fastslm_hta_audio]
+    freeze_llm: false
+    freeze_vit: true
+    freeze_aligner: true
+    torch_dtype: bfloat16
+    attn_impl: flash_attn
+    max_length: 4096
+    gradient_checkpointing: true
+    learning_rate: 0.00002
+    num_train_epochs: 1
+    per_device_train_batch_size: 8
+    per_device_eval_batch_size: 1
+    gradient_accumulation_steps: 4
+    warmup_ratio: 0.05
+    split_dataset_ratio: 0.01
+    eval_steps: 500
+    save_steps: 500
+    save_total_limit: 8
+    load_from_cache_file: true
+    dataset_num_proc: 4
+    dataloader_num_workers: 4
+    deepspeed: zero2
+    logging_steps: 5
+    report_to: [wandb]
+    run_name: audio_sft_fastslm_hta_1p67hz
+
+data:
+  dataset_id: '${OMNISPEED_TRAIN_DATASET}'
+  sample_split: train
+
+output:
+  run_dir: '${OMNISPEED_TRAIN_RUN_DIR}'
+  manifest_path: '${OMNISPEED_TRAIN_RUN_DIR}/manifest.json'

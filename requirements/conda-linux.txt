@@ -1,0 +1,4 @@
+# conda create --override-channels -c conda-forge -n OmniSpeed --file requirements/conda-linux.txt
+python=3.11.18
+pip=26.2.2
+ffmpeg=7.1.1

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Yun Zhang geometric avatar">
+  <defs>
+    <clipPath id="circle"><circle cx="64" cy="64" r="64" /></clipPath>
+  </defs>
+  <g clip-path="url(#circle)">
+  <rect width="128" height="128" rx="12" fill="#f0f2f5" />
+  <g fill="#4b7bec">
+    <rect x="24" y="24" width="16" height="16" />
+    <rect x="56" y="24" width="16" height="16" />
+    <rect x="88" y="24" width="16" height="16" />
+    <rect x="40" y="40" width="16" height="16" />
+    <rect x="56" y="40" width="16" height="16" />
+    <rect x="72" y="40" width="16" height="16" />
+    <rect x="24" y="56" width="16" height="16" />
+    <rect x="40" y="56" width="16" height="16" />
+    <rect x="72" y="56" width="16" height="16" />
+    <rect x="88" y="56" width="16" height="16" />
+    <rect x="40" y="72" width="16" height="16" />
+    <rect x="56" y="72" width="16" height="16" />
+    <rect x="72" y="72" width="16" height="16" />
+    <rect x="24" y="88" width="16" height="16" />
+    <rect x="56" y="88" width="16" height="16" />
+    <rect x="88" y="88" width="16" height="16" />
+  </g>
+  </g>
+</svg>

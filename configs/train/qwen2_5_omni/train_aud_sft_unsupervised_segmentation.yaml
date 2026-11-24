@@ -1,0 +1,64 @@
+experiment: {name: train_aud_sft_unsupervised_segmentation, seed: 42}
+backbone:
+  name: qwen25_omni
+  model_path: '${QWEN25_OMNI_MODEL_PATH}'
+  trust_remote_code: false
+  config: {use_audio_in_video: false, sampling_rate: 16000}
+pipeline:
+  stages:
+    - name: audio_unsupervised_segmentation
+      placement: projector_level
+      execution_phase: forward
+      plugin: unsupervised_segmentation_audio
+      algorithm: unsupervised_segmentation_audio
+      variant: unsupervised_segmentation_audio.audio
+      binding: unsupervised_segmentation_audio.audio.qwen25_omni
+      method: token_compression
+      object_family: tensor_slot
+      object_subtype: audio_encoder_output_pre_projector
+      modalities: [audio]
+      target_modalities: [audio]
+      conditioning_modalities: []
+      preserved_modalities: [text, image, video]
+      coupling_policy: independent
+      media_alignment: temporal
+      token_roles: [observation]
+      operation:
+        type: merge
+        target_site: audio_encoder_output_pre_projector
+        merge_value: mean
+      criterion:
+        score_source: adjacent_token_cosine_dissimilarity
+        boundary_detector: strict_local_peak
+      schedule:
+        granularity: per_audio
+        budget_policy: natural_peaks
+        minimum_keep_tokens: 1
+        selector: {modality: audio}
+train:
+  backend: ms_swift
+  compression_mode: compressed
+  runtime_mode: default
+  max_steps: 5000
+  args:
+    datasets: ['${OMNISPEED_TRAIN_DATASET}']
+    trainable_branch: thinker
+    enable_audio_output: false
+    tuner_type: full
+    freeze_llm: false
+    freeze_vit: true
+    freeze_aligner: true
+    torch_dtype: bfloat16
+    max_length: 4096
+    learning_rate: 0.0002
+    per_device_train_batch_size: 1
+    gradient_accumulation_steps: 1
+    warmup_steps: 2000
+    save_steps: 100
+    logging_steps: 5
+    report_to: [wandb]
+    run_name: audio_unsupervised_segmentation
+data: {dataset_id: '${OMNISPEED_TRAIN_DATASET}', sample_split: train}
+output:
+  run_dir: '${OMNISPEED_TRAIN_RUN_DIR}/unsupervised_segmentation'
+  manifest_path: '${OMNISPEED_TRAIN_RUN_DIR}/unsupervised_segmentation/manifest.json'

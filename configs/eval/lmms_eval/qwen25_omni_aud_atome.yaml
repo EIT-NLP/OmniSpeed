@@ -1,0 +1,71 @@
+experiment:
+  name: qwen25_omni_audio_atome
+  run_id: null
+  seed: 42
+
+backbone:
+  name: qwen25_omni
+  model_path: ${QWEN25_OMNI_MODEL_PATH}
+  model_revision: null
+  trust_remote_code: false
+  config:
+    torch_dtype: bfloat16
+    attn_implementation: flash_attention_2
+    enable_talker: false
+
+pipeline:
+  stages:
+    - name: audio_adjacent_token_merging
+      placement: encoder_level
+      execution_phase: generate
+      plugin: adjacent_token_merging_audio
+      algorithm: adjacent_token_merging_audio
+      variant: adjacent_token_merging_audio.audio
+      binding: adjacent_token_merging_audio.audio.qwen25_omni
+      enabled: true
+      method: token_compression
+      object_family: tensor_slot
+      object_subtype: audio_encoder_layer_post_mhsa_pre_ffn
+      modalities: [audio]
+      target_modalities: [audio]
+      conditioning_modalities: []
+      preserved_modalities: [text, image, video]
+      coupling_policy: independent
+      media_alignment: temporal
+      token_roles: [observation]
+      operation:
+        type: merge
+        target_site: audio_encoder_layer_post_mhsa_pre_ffn
+        merge_value: mean
+      criterion:
+        policy: fixed_ratio
+        score_source: encoder_key_cosine
+        pairing: disjoint_adjacent
+      schedule:
+        merge_ratio: 0.10
+      activation_scope:
+        first_layer: 2
+        layer_interval: 3
+
+analysis: {}
+train: {}
+
+eval:
+  backend: lmms_eval
+  runtime_mode: default
+  compression_mode: compressed
+  target: compressed
+  checkpoint_path: ${QWEN25_OMNI_MODEL_PATH}
+  tasks: [audiomarathon_omnispeed, mmau_pro, mmau_omnispeed, mmsu_omnispeed, mmar_omnispeed]
+  runtime_batch_size: 1
+  generation:
+    until: []
+    temperature: 0.0
+  args:
+    use_audio_in_video: false
+    log_samples: true
+
+data:
+  dataset_id: null
+  dataset_commit: null
+  sample_split: null

@@ -1,0 +1,62 @@
+# Interface smoke policy; replace depths/budget with a checkpoint-calibrated policy for research.
+experiment: {name: qwen3_vl_dop_v, seed: 42}
+backbone:
+  name: qwen3_vl
+  model_path: ${QWEN3_VL_MODEL_PATH}
+  config: {attn_implementation: eager, torch_dtype: bfloat16}
+pipeline:
+  stages:
+    - name: dop
+      plugin: dop
+      algorithm: dop
+      variant: dop.image
+      binding: dop.image.qwen3_vl
+      placement: llm_level
+      method: operation_compression
+      object_family: module_unit
+      execution_phase: prepare
+      modalities: [image]
+      target_modalities: [image]
+      config:
+        token_reducer: vispruner
+        tokens_per_crop: 64
+        mha_depth: 1
+        mlp_depth: 1
+train:
+  backend: ms_swift
+  compression_mode: compressed
+  max_steps: 1
+  args:
+    datasets: ["${OMNISPEED_TRAIN_DATASET}"]
+    trainable_branch: language_model
+    tuner_type: lora
+    target_modules: [all-linear]
+    lora_rank: 4
+    lora_alpha: 8
+    attn_impl: eager
+    torch_dtype: bfloat16
+    per_device_train_batch_size: 1
+    gradient_accumulation_steps: 1
+    gradient_checkpointing: false
+    learning_rate: 0.0001
+    max_length: 2048
+    packing: false
+    padding_free: false
+    freeze_vit: true
+    freeze_aligner: true
+    save_steps: 1
+    logging_steps: 1
+    report_to: [none]
+eval:
+  backend: lmms_eval
+  compression_mode: compressed
+  target: compressed
+  tasks: [mme]
+  runtime_batch_size: 1
+  num_processes: 1
+  sample_limit: 2
+  args: {force_simple: true, log_samples: true}
+data: {sample_split: test}
+output:
+  run_dir: ${OMNISPEED_RUN_DIR}
+  manifest_path: ${OMNISPEED_RUN_DIR}/manifest.json

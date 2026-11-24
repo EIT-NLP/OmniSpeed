@@ -1,0 +1,60 @@
+experiment:
+  name: qwen25_omni_audio_ltbm
+  seed: 42
+
+backbone:
+  name: qwen25_omni
+  model_path: ${QWEN25_OMNI_MODEL_PATH}
+  trust_remote_code: false
+  config:
+    torch_dtype: bfloat16
+    attn_implementation: flash_attention_2
+    enable_talker: false
+
+pipeline:
+  stages:
+    - name: audio_ltbm
+      placement: projector_level
+      execution_phase: generate
+      plugin: local_temporal_bipartite_merging_audio
+      algorithm: local_temporal_bipartite_merging_audio
+      variant: local_temporal_bipartite_merging_audio.audio
+      binding: local_temporal_bipartite_merging_audio.audio.qwen25_omni
+      method: token_compression
+      object_family: tensor_slot
+      object_subtype: audio_encoder_output_pre_projector
+      modalities: [audio]
+      target_modalities: [audio]
+      conditioning_modalities: []
+      preserved_modalities: [text, image, video]
+      coupling_policy: independent
+      media_alignment: temporal
+      token_roles: [observation]
+      operation:
+        type: merge
+        target_site: audio_encoder_output_pre_projector
+        merge_value: mean
+      criterion:
+        ranking: descending
+        score_source: projector_token_cosine
+        pairing: alternating_bipartite_local
+        window_size: 8
+      schedule:
+        granularity: per_audio
+        keep_ratio: 0.50
+        minimum_keep_tokens: 1
+        selector: {modality: audio}
+
+analysis: {}
+train: {}
+eval:
+  backend: lmms_eval
+  runtime_mode: default
+  compression_mode: compressed
+  target: compressed
+  checkpoint_path: ${QWEN25_OMNI_MODEL_PATH}
+  tasks: [audiomarathon_omnispeed, mmau_pro, mmau_omnispeed, mmsu_omnispeed, mmar_omnispeed]
+  runtime_batch_size: 1
+  generation: {until: [], temperature: 0.0}
+  args: {use_audio_in_video: false, log_samples: true}
+data: {dataset_id: null, sample_split: null}

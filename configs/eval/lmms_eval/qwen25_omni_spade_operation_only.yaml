@@ -1,0 +1,49 @@
+experiment: {name: qwen25_omni_spade_operation_only, seed: 42}
+backbone:
+  name: qwen25_omni
+  model_path: '${QWEN25_OMNI_MODEL_PATH}'
+  trust_remote_code: false
+  config:
+    torch_dtype: bfloat16
+    attn_implementation: flash_attention_2
+    enable_talker: false
+pipeline:
+  stages:
+    - name: spade_operation_only
+      placement: llm_level
+      execution_phase: prepare
+      plugin: structured_llm_layer_pruning
+      algorithm: structured_llm_layer_pruning
+      variant: structured_llm_layer_pruning.audio
+      binding: structured_llm_layer_pruning.audio.qwen25_omni
+      method: operation_compression
+      object_family: module_unit
+      object_subtype: transformer_layer
+      modalities: [audio]
+      target_modalities: [audio]
+      conditioning_modalities: []
+      preserved_modalities: [text, image, video]
+      coupling_policy: independent
+      media_alignment: none
+      operation:
+        type: prune
+        target_site: llm.layers
+        target_scope: llm
+        target_kind: layer
+        apply_mode: structural_rewrite
+        shape_effect: remove_module
+      criterion: {selection_source: explicit}
+      activation_scope: {layers: [8, 17, 26]}
+analysis: {}
+train: {}
+eval:
+  backend: lmms_eval
+  compression_mode: compressed
+  runtime_mode: default
+  target: compressed
+  checkpoint_path: '${QWEN25_OMNI_MODEL_PATH}'
+  tasks: [mmau_omnispeed_test_mini]
+  runtime_batch_size: 1
+  generation: {until: [], temperature: 0.0, max_new_tokens: 16, use_cache: true}
+  args: {use_audio_in_video: false, log_samples: true}
+data: {dataset_id: mmau_omnispeed_test_mini, sample_split: test}

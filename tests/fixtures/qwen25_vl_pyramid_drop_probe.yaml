@@ -1,0 +1,71 @@
+experiment:
+  name: qwen25_vl_imagellm_pyramid_drop_forward_probe
+  run_id: null
+  seed: 42
+
+backbone:
+  name: qwen25_vl
+  model_path: ${QWEN25_VL_MODEL_PATH}
+  model_revision: null
+  trust_remote_code: false
+  config:
+    torch_dtype: bfloat16
+    attn_implementation: flash_attention_2
+    model_load_kwargs: {local_files_only: true}
+    processor_load_kwargs:
+      local_files_only: true
+      min_pixels: 200704
+      max_pixels: 1605632
+
+pipeline:
+  stages:
+    - name: pyramid_drop_image_llm
+      enabled: true
+      placement: llm_level
+      execution_phase: forward
+      plugin: pyramid_drop
+      algorithm: pyramid_drop
+      variant: pyramid_drop.image
+      binding: pyramid_drop.image.qwen25_vl
+      method: token_compression
+      object_family: tensor_slot
+      object_subtype: serialized_image_llm_tokens
+      modalities: [image]
+      conditioning_modalities: [text]
+      preserved_modalities: [text, video, audio]
+      coupling_policy: independent
+      media_alignment: token
+      operation: {type: drop, budget_type: keep_ratio, target_site: llm_decoder_layer_loop}
+      criterion: {score_source: last_instruction_query_times_image_keys, ranking: descending}
+      schedule:
+        granularity: per_image
+        budgets: 0.5
+        selector: {modality: image}
+      config:
+        keep_ratio: 0.5
+        minimum_keep_tokens: 1
+        num_stages: 4
+
+analysis: {}
+train: {compression_mode: none}
+eval:
+  backend: lmms_eval
+  compression_mode: compressed
+  target: compressed
+  checkpoint_path: ${QWEN25_VL_MODEL_PATH}
+  tasks: [mme]
+  runtime_batch_size: 1
+  num_processes: 1
+  sample_limit: 2
+  generation: {}
+  args:
+    seed: [0, 1234, 1234, 1234]
+    force_simple: true
+    forward_only_probe: true
+    log_samples: true
+    verbosity: INFO
+
+data: {dataset_id: MME, dataset_commit: null, sample_split: test}
+output:
+  run_dir: ${OMNISPEED_IMAGELLM_PROBE_ROOT}/pyramid_drop
+  manifest_path: ${OMNISPEED_IMAGELLM_PROBE_ROOT}/pyramid_drop/manifest.json
