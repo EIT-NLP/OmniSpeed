@@ -10,3 +10,8 @@
 	path = third_party/backbones/LLaVA-NeXT
 	url = https://github.com/HarrisonWu42/LLaVA-NeXT.git
 	branch = main
+	update = none
+[submodule "third_party/simulators/uni3sim"]
+	path = third_party/simulators/uni3sim
+	url = https://github.com/HarrisonWu42/uni3sim.git
+	update = none

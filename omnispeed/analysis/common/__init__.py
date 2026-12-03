@@ -1,1 +1,0 @@
-"""Shared mechanism-analysis helpers."""

@@ -1,0 +1,7 @@
+# Audio Encoder Token Merging: A-ToMe (Compatible with Qwen2.5-Omni / Qwen3-Omni-MoE)
+# Usage:
+#   omnispeed profile --model /path/to/Qwen2.5-Omni-3B --recipe configs/audio/a_tome.yaml --audio_sec 4.0
+recipe:
+  # Stage: Audio Encoder (auto-binds audio encoder middle layer; override with optional `merge_site: ...`)
+  - method: a_tome
+    keep_ratio: 0.5

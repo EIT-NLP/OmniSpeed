@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "text_scope": "post_image",
+  "geometry": {
+    "model_type": "tiny_llm",
+    "num_layers": 4,
+    "num_heads": 4,
+    "intermediate_size": 64
+  },
+  "heads": {"0": [1]},
+  "t2v": {"1": [0, 2]},
+  "ffn_vision": {"2": [0, 1, 2, 3, 4, 5, 6, 7]},
+  "ffn_text": {"2": [60, 61, 62, 63]}
+}

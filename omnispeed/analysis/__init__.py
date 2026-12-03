@@ -1,1 +1,0 @@
-"""Mechanism-analysis plugin namespace."""

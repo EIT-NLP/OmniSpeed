@@ -12,35 +12,33 @@ English | [简体中文](README.zh.md)
 </p>
 
 <p align="center">
-  📖 <a href="docs/README.md">Documentation</a>
-  📝 <span>Technical Report (coming soon)</span>
+  📖 <a href="docs/README.md">Documentation</a> ·
+  📝 <span>Technical Report (coming soon)</span> ·
   💬 <a href="docs/assets/community-qr.jpg">Community</a>
 </p>
 
 ## 🔥 Latest News
 
-- **[2026.11.24]** 🎉 **OmniSpeed v0.1.0 is now open source!** We introduce a unified framework for accelerating multimodal large language models, providing a unified action space for Token and Operation compression across training, evaluation, analysis, and inference. OmniSpeed enables compression methods to be reused, combined, and extended. Try it out, share your feedback, and contribute!
-
-- **Framework refactoring in progress**: We are improving the experience of using and extending OmniSpeed for users, developers, researchers, and AI agents. We welcome people with software architecture experience to join the discussion and contribute.
+- **[2026.12.03]** 🎉 **OmniSpeed v1.0.0 is released!** This major release features a comprehensive framework overhaul with a streamlined `omnispeed.apply(model, recipe)` interface across four compression action categories: **Prune** (`TokenPrune` & `KVPrune`), **Skip**, **Replace**, and **Quant**. It adds support for `Qwen3.5 / Qwen3.8` hybrid architectures, `Qwen3-Omni-MoE`, and streaming multimodal inference, with **88 built-in compression methods and diagnostic probes**. The previous v0.1.0 release is archived on the `legacy/v0.1.0` branch.
+- **[2026.11.24]** 🎉 **OmniSpeed v0.1.0 is now open source!** We introduced a unified framework for accelerating multimodal large language models, providing a unified action space for Token and Operation compression across training, evaluation, analysis, and inference.
 
 <details>
-<summary><strong> TODO</strong></summary>
+<summary><strong>TODO</strong></summary>
 
 - [ ] Publish the technical report.
-- [ ] Release quantization support for ImageLLMs.
-- [ ] Release support for 3DLLMs and their Token and Operation compression methods.
-- [ ] Expand Token and Operation compression support for OmniLLMs.
+- [ ] Publish comprehensive v1.0.0 accuracy and hardware latency benchmark tables.
+- [ ] Release support for 3DLLMs and 3D compression methods.
 
 </details>
 
 ## 🌟 Key Features
 
-- **Unified Acceleration Framework**: Provides a unified framework for accelerating multimodal large language models through shared configuration, model integration, and execution interfaces across training, evaluation, analysis, and inference. It enables compression methods to be reused across models and supports flexible integration of custom compression strategies, new methods, and new models.
-- **Omni-modal and Streaming Support**: Covers modalities including images, audio, video, 3D, and audio-video, supporting a range of mainstream multimodal large language models, with continued expansion of support for streaming multimodal large language models.
-- **Multi-stage Compression Action Space**: Spans Encoder, Projector, and LLM stages, providing a unified action space for Token and Operation compression with continually expanding quantization support, enabling research into cross-stage, cross-type compression combinations and coordinated acceleration.
-- **Agent-friendly Research Workflow**: Provides programmable interfaces for capability discovery, experiment planning, and execution, along with structured results and error feedback, enabling researchers and AI agents to run batch experiments, iterate on methods, and analyze results.
+- **Unified Acceleration Framework**: Provides a single composable Python interface (`omnispeed.apply` / `omnispeed.bind`) and unified CLI across inference, training, evaluation, profiling, and analysis, enabling compression methods to be reused across models and cleanly extended with custom algorithms, operators, modalities, and backbones.
+- **Omni-Modal, Hybrid & Streaming Support**: Covers image, video, audio, and audio-visual modalities across dense VLMs, Sparse-MoE, hybrid recurrent-attention models (`Qwen3.5 / Qwen3.8`), Omni models, and multi-chunk streaming inference.
+- **Multi-Stage Compression Action Space**: Spans Encoder, Projector, and LLM (Prefill & Decode) stages with four composable action categories (**Prune** including `TokenPrune` and `KVPrune`, **Skip**, **Replace**, and **Quant**), enabling cross-stage, cross-type compression combinations with static preflight conflict checks before loading weights.
+- **Agent-Friendly Research Workflow**: Provides programmable interfaces for capability discovery, experiment planning, and execution, along with structured results and error feedback, enabling researchers and AI agents to run batch experiments, iterate on methods, and analyze results.
 - **Theoretical and Practical Efficiency**: Evaluates compression benefits by combining theoretical metrics such as token counts and computational cost with measured latency, throughput, and GPU memory usage, examining the gap between theoretical compute reduction and actual hardware acceleration.
-- **Continuous Algorithm Innovation**: In addition to integrating mainstream compression algorithms from industry and academia, we continually develop more efficient compression methods within this framework and will progressively open-source our algorithms and models.
+- **Continuous Algorithm Innovation**: Integrates **88** mainstream compression methods, primitives, and diagnostic probes from academia and industry alongside our own research, and will continue releasing new efficient algorithms and benchmarks.
 
 ## 💼 Technical Overview
 
@@ -48,20 +46,20 @@ English | [简体中文](README.zh.md)
 
 OmniSpeed organizes its compression space along two dimensions: **compression stages** and **compression actions**.
 
-The stage taxonomy draws on the survey [From Data to Model: A Survey of the Compression Lifecycle in MLLMs](https://doi.org/10.36227/techrxiv.177220375.55495124/v1), which organizes compression by its location across Input, Encoder, Projector, and LLM. OmniSpeed currently focuses on the three stages within the model:
+The stage taxonomy draws on the survey [From Data to Model: A Survey of the Compression Lifecycle in MLLMs](https://doi.org/10.36227/techrxiv.177220375.55495124/v1), which organizes compression by its location across Input, Encoder, Projector, and LLM. OmniSpeed currently focuses on the three stages inside the model:
 
 - **Encoder**: The modality-encoding stage, primarily concerned with feature extraction and representation building for inputs such as images and audio.
-- **Projector**: Covers all components after the Encoder and before the LLM, including feature mapping, representation alignment, and related bridging operations.
-- **LLM**: The language-model stage, including Prefill and Decode, primarily concerned with multimodal information exchange, reasoning, and generation.
+- **Projector**: Covers all components after the Encoder and before the LLM, including feature mapping, representation alignment, and cross-modal bridging.
+- **LLM**: The language-model stage, including both Prefill and Decode, primarily concerned with multimodal information exchange, reasoning, and generation.
 
-OmniSpeed groups compression actions at these stages into four categories:
+Across these stages, OmniSpeed groups compression actions into four categories:
 
-- **Prune**: Reduce the number of tokens processed downstream, for example by retaining only key visual tokens.
+- **Prune**: Reduce the number of tokens or KV cache entries processed downstream, for example by retaining only key visual tokens.
 - **Skip**: Bypass selected computation by modality, for example by skipping FFN computation for visual tokens in selected layers.
-- **Replace**: Use a lighter module to perform the original module’s function, for example by replacing an FFN with a low-rank FFN.
-- **Quant**: Reduce numerical precision, for example by quantizing weights from FP16 to INT8.
+- **Replace**: Use a lighter module to perform the original module's function, for example by replacing an FFN with a low-rank FFN.
+- **Quant**: Reduce numerical precision, for example by quantizing weights or KV caches from FP16 to INT4.
 
-The table below presents the framework's supported compression action space by action and stage.
+The table below summarizes OmniSpeed v1.0's supported compression action space by action and stage:
 
 <table align="center">
   <thead>
@@ -72,296 +70,345 @@ The table below presents the framework's supported compression action space by a
     <tr>
       <th align="center" valign="middle">Encoder</th>
       <th align="center" valign="middle">Projector</th>
-      <th align="center" valign="middle">LLM</th>
+      <th align="center" valign="middle">LLM (Prefill &amp; Decode)</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td align="center" valign="middle"><strong>Prune</strong></td>
-      <td align="left" valign="middle"><ul><li>Image / audio token selection and merging</li><li>Audio sampling and pooling</li></ul></td>
-      <td align="left" valign="middle"><ul><li>Image / audio / video token selection and merging (including pooling or aggregation)</li></ul></td>
-      <td align="left" valign="middle"><ul><li>Image / audio / video token selection and merging (including pooling)</li></ul></td>
+      <td align="center" valign="middle"><strong>Prune</strong><br><code>TokenPrune</code> / <code>KVPrune</code></td>
+      <td align="left" valign="middle"><ul><li>Image / audio token selection &amp; merging (2×2 window-aware)</li><li>Audio sampling &amp; pooling</li></ul></td>
+      <td align="left" valign="middle"><ul><li>Image / video / audio / omni token selection, merging &amp; pooling</li><li>Bounded streaming memory compression</li></ul></td>
+      <td align="left" valign="middle"><ul><li><strong>TokenPrune</strong>: multi-layer progressive pruning, token mixing &amp; temporary merge/restore</li><li><strong>KVPrune</strong>: per-layer / per-head KV eviction &amp; merging (<code>LayeredCache</code>)</li></ul></td>
     </tr>
     <tr>
-      <td align="center" valign="middle"><strong>Skip</strong></td>
-      <td align="left" valign="middle"><ul><li>In development</li></ul></td>
+      <td align="center" valign="middle"><strong>Skip</strong><br><code>Skip</code></td>
+      <td align="left" valign="middle"><ul><li>Encoder layer &amp; sublayer bypass</li></ul></td>
       <td align="center" valign="middle">—</td>
-      <td align="left" valign="middle"><ul><li>Depth: whole layers, Attn / FFN submodules</li><li>Width: Attn heads, FFN channels</li><li>Attn path decomposition: V2V / T2V / T2T control</li></ul></td>
+      <td align="left" valign="middle"><ul><li>Depth: whole layers, Attn / FFN sublayers</li><li>Width: Attn heads, FFN channels, MoE experts, recurrent state groups</li><li>Attn path decomposition: V2V / T2V / T2T control</li></ul></td>
     </tr>
     <tr>
-      <td align="center" valign="middle"><strong>Replace</strong></td>
-      <td align="left" valign="middle"><ul><li>In development</li></ul></td>
+      <td align="center" valign="middle"><strong>Replace</strong><br><code>Replace</code></td>
+      <td align="left" valign="middle"><ul><li>Patch recompute / reuse</li></ul></td>
       <td align="center" valign="middle">—</td>
-      <td align="left" valign="middle"><ul><li>Attn → Sparse Attn</li><li>FFN → Low-rank FFN</li></ul></td>
+      <td align="left" valign="middle"><ul><li>Attn → Sparse / window / decomposed attention</li><li>FFN → Low-rank FFN &amp; custom operators</li></ul></td>
     </tr>
     <tr>
-      <td align="center" valign="middle"><strong>Quant</strong></td>
+      <td align="center" valign="middle"><strong>Quant</strong><br><code>Quant</code></td>
       <td align="center" valign="middle">—</td>
       <td align="center" valign="middle">—</td>
-      <td align="left" valign="middle"><ul><li>Pending release</li></ul></td>
+      <td align="left" valign="middle"><ul><li>Unified-boundary KV-4bit (<code>kv_quant</code>)</li><li>W4G128 weight quantization (<code>weight_quant</code>)</li></ul></td>
     </tr>
   </tbody>
 </table>
 
-### Model and Method Support
+### Layered Architecture
 
-See the [full support matrix](docs/support/README.md) (44 image methods, 14 audio methods, 9 video methods) for complete coverage; the table below shows **Selected Work** only.
+```text
+L0  omnispeed/_kernels/     (zero omnispeed.* imports; pure PyTorch / Triton kernels)
+        ▲
+L1  omnispeed/core/         (Action, Region, ModalityMap, LayeredCache, Compressor)
+        ▲
+   ┌────┴──────────────────────┐
+L2 backbones/            L3 compressors/        (strictly isolated, never import each other)
+   └────┬──────────────────────┘
+        ▼
+L4  runtime.py · _runtime/ (0-cycle DAG) · checkpoint.py · recipe.py
+        ▲
+L5  cli/ (train|eval|profile|analyze) · integrations/ (ms-swift, lmms-eval, Uni³Sim)
+```
+
+See [docs/platform/architecture.md](docs/platform/architecture.md) for the full design.
+
+### Supported Models & Methods
+
+See [docs/support/models.md](docs/support/models.md) (**7 mainstream multimodal backbones** + 2 CPU test backbones `TinyLLM` / `TinyLoopLLM`) and the auto-generated [full method catalog](docs/support/methods.md) (**88 built-in methods, primitives, and probes**). The table below highlights **Selected Work** (`⭐` denotes original methods from the OmniSpeed team):
 
 <table align="center">
   <thead>
     <tr>
       <th rowspan="2" align="center" valign="middle"><div align="center">Model Category</div></th>
       <th rowspan="2" align="center" valign="middle"><div align="center">Models</div></th>
-      <th colspan="4" align="center" valign="middle"><div align="center">Compression Methods</div></th>
+      <th colspan="3" align="center" valign="middle"><div align="center">Compression Methods</div></th>
     </tr>
     <tr>
-      <th align="center" valign="middle">Token<br>Compression</th>
-      <th align="center" valign="middle">Operation<br>Compression</th>
-      <th align="center" valign="middle">Quantization</th>
-      <th align="center" valign="middle">Other Techniques</th>
+      <th align="center" valign="middle">Prune<br>(<code>TokenPrune</code> / <code>KVPrune</code>)</th>
+      <th align="center" valign="middle">Skip &amp; Replace<br>(Operation)</th>
+      <th align="center" valign="middle">Quant</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td align="left" valign="middle">ImageLLMs</td>
-      <td align="left" valign="middle"><div><a href="https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct" title="Qwen/Qwen2.5-VL-3B-Instruct">Qwen2.5-VL</a><br>
-          <a href="https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct" title="Qwen/Qwen3-VL-2B-Instruct">Qwen3-VL</a><br>
-          <a href="https://huggingface.co/lmms-lab/llava-onevision-qwen2-0.5b-ov" title="lmms-lab/llava-onevision-qwen2-0.5b-ov">LLaVA-OneVision</a></div></td>
+      <td align="left" valign="middle"><strong>ImageLLMs</strong></td>
+      <td align="left" valign="middle"><div>
+        <a href="https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct">Qwen2.5-VL</a><br>
+        <a href="https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct">Qwen3-VL</a><br>
+        <a href="https://huggingface.co/Qwen/Qwen3-VL-30B-A3B-Instruct">Qwen3-VL-MoE</a><br>
+        <a href="https://huggingface.co/Qwen/Qwen3.5-4B">Qwen3.5</a> / Qwen3.8<br>
+        <a href="https://huggingface.co/lmms-lab/llava-onevision-qwen2-0.5b-ov">LLaVA-OneVision</a>
+      </div></td>
       <td align="left" valign="middle">
         <ul><li><strong>Encoder</strong>
-        <div><a href="https://mlanthology.org/iclr/2023/bolya2023iclr-token/">ToMe</a></div></li></ul>
+        <div><a href="https://mlanthology.org/iclr/2023/bolya2023iclr-token/">ToMe</a><br>
+          <a href="https://openaccess.thecvf.com/content/CVPR2025/html/Yang_VisionZip_Longer_is_Better_but_Not_Necessary_in_Vision_Language_CVPR_2025_paper.html">VisionZip</a></div></li></ul>
         <ul><li><strong>Projector</strong>
-        <div><a href="https://openaccess.thecvf.com/content/CVPR2025/html/Alvar_DivPrune_Diversity-based_Visual_Token_Pruning_for_Large_Multimodal_Models_CVPR_2025_paper.html">DivPrune</a><br>
-          <a href="https://proceedings.iclr.cc/paper_files/paper/2026/hash/4f8745c0ca5c951a92844ad7668cfca5-Abstract-Conference.html">MMTok</a><br>
+        <div><strong>⭐ Bifocal</strong><br>
+          <a href="https://openaccess.thecvf.com/content/CVPR2025/html/Alvar_DivPrune_Diversity-based_Visual_Token_Pruning_for_Large_Multimodal_Models_CVPR_2025_paper.html">DivPrune</a><br>
           <a href="https://openaccess.thecvf.com/content/ICCV2025/html/Shang_LLaVA-PruMerge_Adaptive_Token_Reduction_for_Efficient_Large_Multimodal_Models_ICCV_2025_paper.html">PruMerge</a><br>
-          <a href="https://proceedings.mlr.press/v306/cho26b.html">RESTORE</a><br>
-          <a href="https://openaccess.thecvf.com/content/CVPR2025/html/Yang_VisionZip_Longer_is_Better_but_Not_Necessary_in_Vision_Language_CVPR_2025_paper.html">VisionZip</a><br>
-          <a href="https://openaccess.thecvf.com/content/ICCV2025/html/Zhang_Beyond_Text-Visual_Attention_Exploiting_Visual_Cues_for_Effective_Token_Pruning_ICCV_2025_paper.html">VisPruner</a><br>
-          <a href="https://openaccess.thecvf.com/content/CVPR2026/html/Kim_ZOO-Prune_Training-Free_Token_Pruning_via_Zeroth-Order_Gradient_Estimation_in_Vision-Language_CVPR_2026_paper.html">ZOO-Prune</a><br>
-          <a href="https://proceedings.neurips.cc/paper_files/paper/2025/hash/2433fec2144ccf5fea1c9c5ebdbc3924-Abstract-Conference.html">CDPruner</a><br>
-          <a href="https://arxiv.org/abs/2607.02484">EADP</a></div></li></ul>
-        <ul><li><strong>LLM</strong>
+          <a href="https://openaccess.thecvf.com/content/ICCV2025/html/Zhang_Beyond_Text-Visual_Attention_Exploiting_Visual_Cues_for_Effective_Token_Pruning_ICCV_2025_paper.html">VisPruner</a></div></li></ul>
+        <ul><li><strong>LLM &amp; KV</strong>
         <div><a href="https://www.ecva.net/papers/eccv_2024/papers_ECCV/html/10478_ECCV_2024_paper.php">FastV</a><br>
-          <a href="https://openaccess.thecvf.com/content/ICCV2025/html/Endo_Feather_the_Throttle_Revisiting_Visual_Token_Pruning_for_Vision-Language_Model_ICCV_2025_paper.html">FEATHER</a><br>
-          <a href="https://openaccess.thecvf.com/content/CVPR2025/html/Dhouib_PACT_Pruning_and_Clustering-Based_Token_Reduction_for_Faster_Visual_Language_CVPR_2025_paper.html">PACT</a><br>
           <a href="https://arxiv.org/abs/2410.17247">PyramidDrop</a><br>
-          <a href="https://arxiv.org/abs/2412.03324">SGL</a><br>
           <a href="https://proceedings.mlr.press/v267/zhang25s.html">SparseVLM</a><br>
-          <a href="https://openaccess.thecvf.com/content/CVPR2026/html/Li_TransPrune_Token_Transition_Pruning_for_Efficient_Large_Vision-Language_Model_CVPR_2026_paper.html">TransPrune</a><br>
-          <a href="https://openaccess.thecvf.com/content/ICCV2025/html/Shao_Growing_a_Twig_to_Accelerate_Large_Vision-Language_Models_ICCV_2025_paper.html">TwigVLM</a></div></li></ul>
-        <ul><li><strong>Projector-LLM</strong>
-        <div><a href="https://proceedings.iclr.cc/paper_files/paper/2026/hash/a46156bd3579c3b268108ea6aca71d13-Abstract-Conference.html">Nüwa</a></div></li></ul>
-        <ul><li>Ongoing development</li></ul>
+          <a href="https://arxiv.org/abs/2404.14469">SnapKV</a></div></li></ul>
       </td>
       <td align="left" valign="middle">
-        <ul><li><strong>Depth</strong>
-        <div><a href="https://arxiv.org/abs/2507.02909">DOP</a><br>
-          <a href="https://openaccess.thecvf.com/content/ICCV2025/html/Xu_Learning_to_Inference_Adaptively_for_Multimodal_Large_Language_Models_ICCV_2025_paper.html">AdaLLaVA-L</a><br>
-          <a href="https://doi.org/10.1145/3746027.3755122">Short-LVLM</a><br>
+        <ul><li><strong>Depth &amp; Routing</strong>
+        <div><strong>⭐ <a href="https://arxiv.org/abs/2602.23699">HiDrop</a></strong><br>
+          <strong>⭐ <a href="https://arxiv.org/abs/2610.13035">GeoGR</a></strong><br>
+          <a href="https://arxiv.org/abs/2507.02909">DOP</a><br>
           <a href="https://arxiv.org/abs/2410.06169">YOPO</a></div></li></ul>
-        <ul><li><strong>Width</strong>
-        <div><a href="https://arxiv.org/abs/2610.01434">MWOP</a><br>
-          <a href="https://openaccess.thecvf.com/content/ICCV2025/html/Yuan_ShortV_Efficient_Multimodal_Large_Language_Models_by_Freezing_Visual_Tokens_ICCV_2025_paper.html">ShortV</a><br>
-          <a href="https://openaccess.thecvf.com/content/ICCV2025/html/Zeng_Skip-Vision_Efficient_and_Scalable_Acceleration_of_Vision-Language_Models_via_Adaptive_ICCV_2025_paper.html">Skip-Vision</a><br>
-          <a href="https://aclanthology.org/2025.findings-acl.1233/">RedundancyLens</a><br>
-          <a href="https://arxiv.org/abs/2410.06169">YOPO</a><br>
-          <a href="https://openaccess.thecvf.com/content/ICCV2025/html/Xu_Learning_to_Inference_Adaptively_for_Multimodal_Large_Language_Models_ICCV_2025_paper.html">AdaLLaVA-H</a><br>
-          Attn Replacement<br>
-          FFN Replacement</div></li></ul>
-        <ul><li>Ongoing development</li></ul>
+        <ul><li><strong>Width &amp; Attn Route</strong>
+        <div><strong>⭐ <a href="https://arxiv.org/abs/2610.01434">MWOP</a></strong><br>
+          <strong>⭐ <a href="https://arxiv.org/abs/2602.07574">ViCA</a></strong><br>
+          <a href="https://openaccess.thecvf.com/content/ICCV2025/html/Yuan_ShortV_Efficient_Multimodal_Large_Language_Models_by_Freezing_Visual_Tokens_ICCV_2025_paper.html">ShortV</a></div></li></ul>
+        <ul><li><strong>Replace</strong>
+        <div>D-Attn<br>
+          ZipVL<br>
+          Low-Rank FFN</div></li></ul>
       </td>
-      <td align="left" valign="middle"><ul><li>Pending release</li></ul></td>
-      <td align="center" valign="middle">—</td>
+      <td align="left" valign="middle">
+        <ul><li><a href="https://arxiv.org/abs/2402.02750">KV-4bit</a></li>
+        <li><a href="https://arxiv.org/abs/2306.00978">W4G128</a></li></ul>
+      </td>
     </tr>
     <tr>
-      <td align="left" valign="middle">AudioLLMs</td>
-      <td align="left" valign="middle"><div><a href="https://huggingface.co/Qwen/Qwen2.5-Omni-3B" title="Qwen/Qwen2.5-Omni-3B">Qwen2.5-Omni</a></div></td>
+      <td align="left" valign="middle"><strong>VideoLLMs</strong><br><small>(Offline &amp; Streaming)</small></td>
+      <td align="left" valign="middle"><div>
+        <a href="https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct">Qwen2.5-VL</a><br>
+        <a href="https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct">Qwen3-VL</a><br>
+        <a href="https://huggingface.co/Qwen/Qwen3.5-4B">Qwen3.5</a> / Qwen3.8<br>
+        <a href="https://huggingface.co/lmms-lab/llava-onevision-qwen2-0.5b-ov">LLaVA-OneVision</a>
+      </div></td>
       <td align="left" valign="middle">
-        <ul><li><strong>Encoder</strong>
-        <div><a href="https://www.isca-archive.org/interspeech_2023/li23i_interspeech.html">A-ToMe</a></div></li></ul>
-        <ul><li><strong>Projector</strong>
-        <div><a href="https://arxiv.org/abs/2605.25179">LTBM</a><br>
-          <a href="https://www.preprints.org/manuscript/202606.0741/v1">SA-MAP</a><br>
-          <a href="https://arxiv.org/abs/2601.06199v3">FastSLM HTA</a><br>
-          <a href="https://arxiv.org/html/2511.20973v1">UniAvg</a><br>
-          <a href="https://arxiv.org/html/2511.20973v1">UniSamp</a><br>
-          <a href="https://arxiv.org/html/2511.20973v1">UnSeg</a></div></li></ul>
-        <ul><li><strong>Thinker LLM</strong>
-        <div>Audio-Pyramid<br>
-          <a href="https://aclanthology.org/2024.emnlp-industry.33/">FastAdaSP</a><br>
-          <a href="https://arxiv.org/abs/2604.23717">HeadRouter</a></div></li></ul>
-        <ul><li>Ongoing development</li></ul>
-      </td>
-      <td align="left" valign="middle"><ul><li>Pending release</li></ul></td>
-      <td align="left" valign="middle"><ul><li>In development</li></ul></td>
-      <td align="center" valign="middle">—</td>
-    </tr>
-    <tr>
-      <td align="left" valign="middle">VideoLLMs</td>
-      <td align="left" valign="middle"><div><a href="https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct" title="Qwen/Qwen2.5-VL-3B-Instruct">Qwen2.5-VL</a><br>
-          <a href="https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct" title="Qwen/Qwen3-VL-2B-Instruct">Qwen3-VL</a><br>
-          <a href="https://huggingface.co/lmms-lab/llava-onevision-qwen2-0.5b-ov" title="lmms-lab/llava-onevision-qwen2-0.5b-ov">LLaVA-OneVision</a></div></td>
-      <td align="left" valign="middle">
-        <ul><li><strong>Projector</strong>
-        <div><a href="https://openaccess.thecvf.com/content/CVPR2025/html/Yang_VisionZip_Longer_is_Better_but_Not_Necessary_in_Vision_Language_CVPR_2025_paper.html">VisionZip</a><br>
-          <a href="https://proceedings.neurips.cc/paper_files/paper/2025/hash/b2e63e36c57e153b9015fece2352a9f9-Abstract-Conference.html">FastVID</a><br>
-          <a href="https://proceedings.neurips.cc/paper_files/paper/2025/hash/2f4d6f8e0f4f543db12260696b2a3551-Abstract-Conference.html">VQToken</a><br>
-          <a href="https://proceedings.neurips.cc/paper_files/paper/2025/hash/e618beb9449d00eb87496f25ad404e46-Abstract-Conference.html">DyToK</a><br>
+        <ul><li><strong>Streaming</strong>
+        <div><strong>⭐ <a href="https://arxiv.org/abs/2606.19849">ViCoStream</a></strong><br>
+          <a href="https://arxiv.org/abs/2510.18269">StreamingTOM</a><br>
+          <a href="https://arxiv.org/abs/2504.17343">TimeChat-DTD</a></div></li></ul>
+        <ul><li><strong>Offline</strong>
+        <div><a href="https://proceedings.neurips.cc/paper_files/paper/2025/hash/b2e63e36c57e153b9015fece2352a9f9-Abstract-Conference.html">FastVID</a><br>
           <a href="https://proceedings.mlr.press/v267/shen25j.html">LongVU</a><br>
-          <a href="https://arxiv.org/abs/2311.17043">LLaMA-VID</a></div></li></ul>
-        <ul><li><strong>Projector-LLM</strong>
-        <div><a href="https://aclanthology.org/2025.emnlp-main.954/">METok</a><br>
           <a href="https://arxiv.org/abs/2412.16117">PruneVid</a><br>
           <a href="https://openaccess.thecvf.com/content/CVPR2025/html/Tao_DyCoke_Dynamic_Compression_of_Tokens_for_Fast_Video_Large_Language_CVPR_2025_paper.html">DyCoKe</a></div></li></ul>
-        <ul><li>Ongoing development</li></ul>
       </td>
-      <td align="left" valign="middle"><ul><li>Pending release</li></ul></td>
-      <td align="left" valign="middle"><ul><li>In development</li></ul></td>
-      <td align="center" valign="middle">—</td>
+      <td align="left" valign="middle">
+        <ul><li><a href="https://arxiv.org/abs/2512.00891">STC</a></li>
+        <li><a href="https://arxiv.org/abs/2510.02295">VideoNSA</a></li>
+        <li>AdaSpark</li></ul>
+      </td>
+      <td align="left" valign="middle">
+        <ul><li><a href="https://arxiv.org/abs/2402.02750">KV-4bit</a></li>
+        <li><a href="https://arxiv.org/abs/2306.00978">W4G128</a></li></ul>
+      </td>
     </tr>
     <tr>
-      <td align="left" valign="middle">3DLLMs<br><small>(Pending release)</small></td>
-      <td align="left" valign="middle"><div><a href="https://huggingface.co/lmms-lab/llava-onevision-qwen2-0.5b-ov" title="lmms-lab/llava-onevision-qwen2-0.5b-ov">LLaVA-OneVision</a><br>
-          <a href="https://huggingface.co/zd11024/Video3D-LLM-LLaVA-Qwen-Uniform-32" title="zd11024/Video3D-LLM-LLaVA-Qwen-Uniform-32">Video3D LLM</a></div></td>
-      <td align="left" valign="middle"><ul><li>Pending release</li></ul></td>
-      <td align="left" valign="middle"><ul><li>Pending release</li></ul></td>
-      <td align="left" valign="middle"><ul><li>In development</li></ul></td>
-      <td align="center" valign="middle">—</td>
+      <td align="left" valign="middle"><strong>AudioLLMs</strong></td>
+      <td align="left" valign="middle"><div>
+        <a href="https://huggingface.co/Qwen/Qwen2.5-Omni-3B">Qwen2.5-Omni</a><br>
+        <a href="https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct">Qwen3-Omni-MoE</a>
+      </div></td>
+      <td align="left" valign="middle">
+        <ul><li><strong>Encoder &amp; Projector</strong>
+        <div><a href="https://www.isca-archive.org/interspeech_2023/li23i_interspeech.html">A-ToMe</a><br>
+          <a href="https://arxiv.org/abs/2605.25179">LTBM</a><br>
+          <a href="https://arxiv.org/abs/2511.20973">UnSeg</a></div></li></ul>
+        <ul><li><strong>Thinker LLM</strong>
+        <div><a href="https://aclanthology.org/2024.emnlp-industry.33/">FastAdaSP</a><br>
+          <a href="https://arxiv.org/abs/2604.23717">HeadRouter</a><br>
+          <a href="https://arxiv.org/abs/2412.12009">SpeechPrune</a></div></li></ul>
+      </td>
+      <td align="left" valign="middle">
+        <ul><li><strong>⭐ <a href="https://arxiv.org/abs/2610.01434">MWOP</a></strong></li>
+        <li>Low-Rank FFN</li>
+        <li><a href="https://arxiv.org/abs/2403.03853">BlockDrop</a></li></ul>
+      </td>
+      <td align="left" valign="middle">
+        <ul><li><a href="https://arxiv.org/abs/2402.02750">KV-4bit</a></li>
+        <li><a href="https://arxiv.org/abs/2306.00978">W4G128</a></li></ul>
+      </td>
     </tr>
     <tr>
-      <td align="left" valign="middle">OmniLLMs</td>
-      <td align="left" valign="middle"><div><a href="https://huggingface.co/Qwen/Qwen2.5-Omni-3B" title="Qwen/Qwen2.5-Omni-3B">Qwen2.5-Omni</a></div></td>
-      <td align="left" valign="middle"><ul><li>In development</li></ul></td>
-      <td align="left" valign="middle"><ul><li>In development</li></ul></td>
-      <td align="left" valign="middle"><ul><li>In development</li></ul></td>
-      <td align="center" valign="middle">—</td>
+      <td align="left" valign="middle"><strong>OmniLLMs</strong></td>
+      <td align="left" valign="middle"><div>
+        <a href="https://huggingface.co/Qwen/Qwen2.5-Omni-3B">Qwen2.5-Omni</a><br>
+        <a href="https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct">Qwen3-Omni-MoE</a>
+      </div></td>
+      <td align="left" valign="middle">
+        <ul><li><strong>Frontend</strong>
+        <div>OmniZip<br>
+          <a href="https://arxiv.org/abs/2608.08794">A-PACK</a><br>
+          <a href="https://arxiv.org/abs/2603.15685">DASH</a></div></li></ul>
+        <ul><li><strong>Thinker LLM</strong>
+        <div><a href="https://arxiv.org/abs/2605.20035">SEATS</a><br>
+          <a href="https://arxiv.org/abs/2608.03812">OmniPack</a><br>
+          OmniSIFT</div></li></ul>
+      </td>
+      <td align="left" valign="middle">
+        <ul><li><strong>⭐ <a href="https://arxiv.org/abs/2610.01434">MWOP</a></strong></li>
+        <li>Low-Rank FFN</li>
+        <li><a href="https://arxiv.org/abs/2606.10147">AV-Flow Probe</a></li></ul>
+      </td>
+      <td align="left" valign="middle">
+        <ul><li><a href="https://arxiv.org/abs/2402.02750">KV-4bit</a></li>
+        <li><a href="https://arxiv.org/abs/2306.00978">W4G128</a></li></ul>
+      </td>
+    </tr>
+    <tr>
+      <td align="left" valign="middle"><strong>3DLLMs</strong><br><small>(Pending release)</small></td>
+      <td align="left" valign="middle"><div>
+        <a href="https://huggingface.co/lmms-lab/llava-onevision-qwen2-0.5b-ov">LLaVA-OneVision</a><br>
+        <a href="https://huggingface.co/zd11024/Video3D-LLM-LLaVA-Qwen-Uniform-32">Video3D LLM</a>
+      </div></td>
+      <td align="left" valign="middle"><ul><li>Pending release</li></ul></td>
+      <td align="left" valign="middle"><ul><li><strong>⭐ <a href="https://arxiv.org/abs/2610.13035">GeoGR</a></strong> <small>(routing core ready; full 3D suite pending release)</small></li></ul></td>
+      <td align="left" valign="middle"><ul><li>Pending release</li></ul></td>
     </tr>
   </tbody>
 </table>
 
-The table summarizes integrated methods; see the [support documentation](docs/support/README.md#query-implementations-and-evidence) for backbone coverage, usage constraints, and validation scope.
-
 ## 🚀 Quick Start
 
-Run the following examples from the repository root. They use **Qwen2.5-VL-3B-Instruct** to demonstrate inference, training, evaluation, and analysis.
+Run the following examples from the repository root. They use **Qwen2.5-VL-3B-Instruct** to demonstrate installation, inference, profiling, evaluation, training, and analysis. Browse ready-to-use YAML recipes in [configs/](configs/README.md) and runnable scripts in [examples/](examples/README.md).
 
 <details open>
 <summary><strong>1. Installation</strong></summary>
 
-Prepare Linux x86_64, Conda, and an NVIDIA GPU. Install the Python 3.11 / PyTorch 2.8 / CUDA 12.8 environment and set your local model path:
+Core installation keeps your existing CUDA PyTorch environment untouched (Python `>= 3.10`, `transformers >= 4.57,<4.58`):
 
 ```bash
-git clone --recurse-submodules https://github.com/EIT-NLP/OmniSpeed.git
+git clone https://github.com/EIT-NLP/OmniSpeed.git
 cd OmniSpeed
-bash scripts/setup/install.sh OmniSpeed
-conda activate OmniSpeed
+pip install -e ".[hf]"
 
-export QWEN25_VL_MODEL_PATH=/absolute/path/to/Qwen2.5-VL-3B-Instruct
+export MODEL_PATH=/absolute/path/to/Qwen2.5-VL-3B-Instruct
 ```
 
-See the [installation guide](docs/guides/installation.md) for environment checks and other installation options.
+See [docs/guides/installation.md](docs/guides/installation.md) for optional extras (`audio`, `logging`, `dev`) and opt-in submodules (`ms-swift`, `lmms-eval`, `LLaVA-NeXT`, `Uni³Sim`).
 
 </details>
 
 <details open>
-<summary><strong>2. Inference</strong></summary>
+<summary><strong>2. Inference (Python API)</strong></summary>
 
-Prepare a local image and generate a text response through the Python API. This example uses the uncompressed model.
-
-```bash
-export IMAGE_PATH=/absolute/path/to/example.jpg
-```
+Attach any single or multi-stage YAML recipe in 5 lines with transactional cleanup (`rt.remove()` on exit) and inspect exact per-site effects via `rt.explain()`:
 
 ```python
-from contextlib import closing
-import os
+import omnispeed
 
-from omnispeed.backbones.qwen25_vl import Qwen25VLSample
-from omnispeed.config import load_config
-from omnispeed.runtime import load_backbone_runtime
-
-config = load_config("configs/eval/lmms_eval/qwen25_vl_14bench.yaml")
-facade, runtime = load_backbone_runtime(config, device="cuda:0")
-with closing(runtime):
-    sample = Qwen25VLSample(
-        sample_id="demo",
-        conversation=[{"role": "user", "content": [
-            {"type": "image", "image": os.environ["IMAGE_PATH"]},
-            {"type": "text", "text": "Briefly describe the image."},
-        ]}],
-    )
-    batch = facade.processor_adapter.prepare_inputs(runtime.processor, sample, phase="eval")
-    state = facade.state_builder.build(batch, phase="eval")
-    result = facade.runner.generate(
-        runtime, state, processed_batch=batch,
-        max_new_tokens=64, do_sample=False,
-    )
-    print(result.text.text[0])
+recipe = omnispeed.parse_recipe("configs/image/visionzip_fastv.yaml")
+with omnispeed.apply(model, recipe, trace=True) as rt:
+    out = model.generate(**inputs, max_new_tokens=64)
+    print(rt.explain())
 ```
 
-See [single-sample inference](docs/guides/1_runtime_examples.md#single-sample-image-inference) for input formatting, model loading, and resource cleanup.
+See [docs/guides/quickstart.md](docs/guides/quickstart.md) and [examples/01_quickstart_image.py](examples/01_quickstart_image.py) (supports `--dry_run` without loading weights).
 
 </details>
 
 <details>
-<summary><strong>3. Training</strong></summary>
+<summary><strong>3. Profiling</strong></summary>
 
-Run one compression-aware training step with **ToMe + LoRA** on image question-answer data. Prepare a JSONL dataset and choose a new output directory for this run; see the [image training example](docs/guides/1_runtime_examples.md#compression-aware-image-training) for the data format.
+Measure fair 3-tier TTFT, decode throughput, and peak VRAM (`native` / `baseline` / `full`) or run GPU-free simulation via `Uni³Sim`:
 
 ```bash
-CUDA_VISIBLE_DEVICES=0 \
-OMNISPEED_TRAIN_DATASET=/absolute/path/to/train_image.jsonl \
-OMNISPEED_TRAIN_RUN_DIR=/absolute/path/to/new_training_run \
-omnispeed train \
-  --config configs/train/imagellm/qwen25_vl_tome_train_step.yaml \
-  --max_steps 1
+omnispeed profile \
+  --model "$MODEL_PATH" \
+  --recipe configs/image/bifocal_mwop.yaml \
+  --num_images 1 --image_size 448x448 \
+  --max_new_tokens 64 \
+  --compare baseline,full \
+  --explain
 ```
 
-Add `--plan_only` to inspect the launch plan. This recipe defaults to one training step; adjust `--max_steps` and the training settings for a longer run.
+Add `--dry_run` to validate the recipe and inspect the static execution plan in `< 0.05s` without loading weights. See [docs/guides/cli.md](docs/guides/cli.md).
 
 </details>
 
 <details>
 <summary><strong>4. Evaluation</strong></summary>
 
-Run a single-sample baseline evaluation on the MMMU validation split (`mmmu_val`) with lmms-eval. Download or cache the `lmms-lab/MMMU` dataset for the first run; remove the sample limit to evaluate the full validation split.
+Launch multimodal benchmark evaluation via `lmms-eval` (native arguments pass straight through after `--`):
 
 ```bash
 omnispeed eval \
-  --config configs/eval/lmms_eval/qwen25_vl_14bench.yaml \
+  --model "$MODEL_PATH" \
   --tasks mmmu_val \
-  --device cuda:0 --sample_limit 1
+  --recipe configs/image/visionzip_fastv.yaml \
+  --output_path ./outputs/eval_mmmu \
+  -- --limit 64
 ```
 
-This example evaluates the pretrained model configured above without loading the LoRA adapter from the training step. See the [evaluation guide](docs/guides/1_run_evaluation.md) for data preparation, compression comparisons, and evaluation of trained checkpoints.
+See [docs/guides/training_and_eval.md](docs/guides/training_and_eval.md) for compressed checkpoints and full evaluation workflows.
 
 </details>
 
 <details>
-<summary><strong>5. Analysis</strong></summary>
+<summary><strong>5. Training</strong></summary>
 
-Analyze image and text representations of the uncompressed model on one MMMU validation sample. This recipe collects layer 0 and uses cosine similarity to examine representation changes around attention and FFN operations.
+Launch compression-aware training (SFT / DPO / GRPO / GKD) via `ms-swift` (native arguments pass straight through after `--`):
 
 ```bash
-omnispeed analyze \
-  --config examples/analysis/methods/qwen25_vl_representation_dynamics.yaml \
-  --tasks mmmu_val \
-  --checkpoint "$QWEN25_VL_MODEL_PATH" \
-  --device cuda:0 --sample_limit 1
+omnispeed train \
+  --model "$MODEL_PATH" \
+  --recipe configs/image/visionzip_fastv.yaml \
+  --rl_type sft \
+  --output_dir ./outputs/sft_run \
+  -- --dataset AI-ModelScope/LaTeX_OCR --num_train_epochs 1
 ```
 
-See the [analysis guide](docs/guides/1_run_analysis.md) for probes and configuration. For experiment artifacts, the Python API, more examples, and project structure, see [runtime examples and outputs](docs/guides/1_runtime_examples.md).
+See [docs/guides/training_and_eval.md](docs/guides/training_and_eval.md) for training hooks, auxiliary losses, and checkpoint saving/loading.
 
 </details>
 
+<details>
+<summary><strong>6. Analysis</strong></summary>
+
+Run read-only diagnostic probes (`hidden_stats_probe`, `attn_mass_probe`, `av_flow_probe`, or custom `mode="read_only"` probes) with zero impact on model outputs:
+
+```bash
+omnispeed analyze \
+  --model "$MODEL_PATH" \
+  --recipe /path/to/probe_recipe.yaml \
+  --num_images 1 --image_size 448x448 \
+  --output ./outputs/probe_report.json
+```
+
+See [docs/guides/cli.md](docs/guides/cli.md) and [Writing Custom Compressors & Read-Only Probes](docs/guides/custom_compressor.md).
+
+</details>
+
+## 📊 Benchmarks
+
+> *Comprehensive v1.0.0 accuracy and latency benchmark tables across Image, Video, Audio, and Omni datasets are being compiled and will be published here.*
+
+Reproduce fair 3-tier hardware profiling (`native` → `baseline` → `full`) on any supported model with a single command:
+
+```bash
+omnispeed profile \
+  --model /path/to/Qwen2.5-VL-3B-Instruct \
+  --recipe configs/image/bifocal_mwop.yaml \
+  --num_images 1 \
+  --max_new_tokens 64 \
+  --compare native,baseline,full
+```
+
 ## 🤝 Contributing
 
-We welcome contributions to OmniSpeed, including support for new multimodal models and compression algorithms, performance improvements, bug fixes, documentation, and examples.
+We welcome contributions to OmniSpeed, including support for new multimodal models and compression algorithms, kernel optimizations, benchmarks, bug fixes, documentation, and examples.
 
 - **Community discussions**: Join the [OmniSpeed community group](docs/assets/community-qr.jpg) to share experiences and discuss technical questions and research ideas.
 - **Feedback and suggestions**: Open an [issue](https://github.com/EIT-NLP/OmniSpeed/issues) to report a problem, request a feature, or discuss a new research direction.
-- **Code and documentation**: Fork the repository and create a branch for your changes. After making and validating your changes, submit a [pull request](https://github.com/EIT-NLP/OmniSpeed/pulls) describing the changes and validation results. For larger changes, we recommend discussing the proposal in an [issue](https://github.com/EIT-NLP/OmniSpeed/issues) first.
-- **Model and algorithm integration**: See the [model integration](docs/guides/2_dev_backbone.md) and [compression method development](docs/guides/2_dev_compression_method.md) guides. For changes affecting compression quality or performance, include experiment configurations and comparisons of quality and efficiency.
+- **Code and documentation**: Read [CONTRIBUTING.md](CONTRIBUTING.md), fork the repository, and submit a [pull request](https://github.com/EIT-NLP/OmniSpeed/pulls) with validation results.
+- **Extensibility guides**: See [Custom Compressors & Probes](docs/guides/custom_compressor.md), [Custom Operators & Quantization Backends](docs/guides/custom_operator.md), and [Custom Backbones & Modalities](docs/guides/custom_backbone.md).
 - **Collaboration**: For collaboration inquiries, please contact [xyshen@eitech.edu.cn](mailto:xyshen@eitech.edu.cn).
 
 ### Core Team
@@ -427,9 +474,9 @@ We welcome contributions to OmniSpeed, including support for new multimodal mode
   </tr>
 </table>
 
-## 📄 License
+## 📄 License & NOTICE
 
-OmniSpeed's own code is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) and the [licensing and external-resource guide](docs/reference/licensing.md) for source and calibration-result boundaries. External assets, dependencies, model weights and datasets retain their own terms.
+OmniSpeed's own code is licensed under the [Apache License 2.0](LICENSE). Method provenance records are maintained in [NOTICE](NOTICE), and external submodule licenses are documented in [third_party/README.md](third_party/README.md). External assets, dependencies, model weights, and datasets retain their own terms.
 
 ## 📚 Citation
 

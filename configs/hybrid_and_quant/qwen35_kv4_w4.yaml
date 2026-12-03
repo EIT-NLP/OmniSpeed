@@ -1,0 +1,19 @@
+# Hybrid & Quantization Recipe: KV-4bit (KIVI Unified-Boundary) + W4G128 Weight Quantization
+# Compatible with Qwen3.5 / Qwen3.8 (3:1 GatedDeltaNet hybrid) and standard attention backbones.
+# Note: Enable Decode CUDA Graph via runtime option `decode_graph=True` or CLI `--preset full`:
+#   omnispeed profile --model /path/to/Qwen3.5-4B --recipe configs/hybrid_and_quant/qwen35_kv4_w4.yaml --preset full
+recipe:
+  # Stage: LLM Attention KV-Cache (auto-binds all full-attention `llm.layer.*.attn` sites)
+  - method: kv_quant
+    bits: 4
+    group_size: 32
+    residual_length: 128
+    scheme: kivi_int4
+
+  # Stage: LLM Linear Weights (explicit `site` pattern across all LLM blocks)
+  - method: weight_quant
+    site: llm.layer[*].block
+    bits: 4
+    group_size: 128
+    scheme: rtn_int4_g128
+    projections: all

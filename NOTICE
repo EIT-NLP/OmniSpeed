@@ -1,19 +1,63 @@
 OmniSpeed
 Copyright 2026 The OmniSpeed Authors
 
-Source and reference-asset information is provided in
-omnispeed/compressors/comparison/NOTICE.md.
+Method provenance for all 87 built-in registry entries (79 Token + Operation
+compression methods, 5 built-in primitive/KV/quantization methods, and 3
+read-only probes) is registered in omnispeed/compressors/_catalog.py.
+OmniSpeed source is distributed under Apache-2.0.
 
-MWOP is original research by the project author and collaborators.
-Published comparison methods are team reimplementations; a paper citation or
-matching reference repository does not by itself establish code incorporation.
+A. Original Research & Framework Components (12 entries)
+--------------------------------------------------------
+Original research by The OmniSpeed Authors:
+- mwop: MWOP: Modality-aware Width-wise Operation Pruning for Efficient MLLMs
+  (The OmniSpeed Authors).
+- bifocal: Bifocal: Training-Free Mixed Granularity Visual Token Pruning for
+  Multimodal LLMs (The OmniSpeed Authors).
+- vicostream: ViCoStream: Streaming VideoLLMs Can Run Beyond 100 FPS with
+  Stage-Wise Coordinated Inference (The OmniSpeed Authors, arXiv:2606.19849).
+- hidrop: HiDrop: Hierarchical Vision Token Reduction in MLLMs via Late
+  Injection, Concave Pyramid Pruning, and Early Exit (ICLR 2026,
+  arXiv:2602.23699).
+- vica: ViCA: Efficient Multimodal LLMs with Vision-Only Cross-Attention
+  (arXiv:2602.07574).
+- group_route: GeoGR: Spatial-Semantic Token Compression and Group Routing for
+  Efficient 3D VLMs (arXiv:2610.13035).
 
-The project author confirms that the team generated masks with its own
-reimplementation of YOPO's heuristic analysis workflow, rather than downloading
-official masks. Precomputed masks are not included in the current release;
-users should generate masks for their own checkpoints and calibration inputs.
-YOPO method and paper attribution remain with the original authors. No new
-calibration or validation results are claimed here.
+Original framework primitives and probes, with no specific paper attribution:
+- token_select: generic token selection.
+- token_merge: generic token merging.
+- window_attention: windowed attention replacement.
+- low_rank_ffn: low-rank FFN replacement.
+- attn_mass_probe: attention-mass observation.
+- hidden_stats_probe: hidden-state statistics observation.
+
+B. Clean-Room Reimplementations from Published Papers (75 entries)
+------------------------------------------------------------------
+All 75 clean-room entries registered in omnispeed/compressors/_catalog.py
+(covering image, video, streaming video, audio, and omni-modal token
+compression, general and video operation compression, KV/weight quantization,
+SnapKV, and AudioVisualFlowProbe) are clean-room reimplementations written
+from scratch on OmniSpeed's functional primitives and public APIs from
+published algorithmic descriptions. A paper citation or matching reference
+repository does not by itself establish code incorporation. Paper attribution
+remains with the original authors; exact titles, venues, arXiv identifiers,
+and scope boundaries are recorded per method in BUILTIN_METHOD_PROVENANCE.
+
+C. Adapted Third-Party Code & Ecosystem Acknowledgments
+-------------------------------------------------------
+There are currently zero adapted entries in the built-in method registry.
+The omnispeed/backbones/ architecture adapters acknowledge the module structures
+and public model interfaces of HuggingFace transformers, licensed Apache-2.0.
+This architecture/interface adaptation boundary is separate from method-level
+code incorporation; it does not classify these adapters as original model
+architectures or register an adapted compressor method.
+
+The project author confirms that YOPO support in OmniSpeed is implemented via
+self-calibrated host recipes and reimplementation of YOPO's heuristic analysis
+workflow rather than bundling official masks. Precomputed masks are not
+included in the release; users should generate calibration plans for their own
+checkpoints and calibration inputs. YOPO method and paper attribution remain
+with the original authors.
 
 Separately obtained dependencies, model weights and datasets retain their own
 terms. This notice does not grant rights to those materials.

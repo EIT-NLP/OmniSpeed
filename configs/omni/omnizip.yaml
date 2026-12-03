@@ -1,0 +1,10 @@
+# Omni Audio-Visual Frontend Compression: OmniZip (Audio-Guided Visual Token Pruning)
+# Usage:
+#   omnispeed profile --model /path/to/Qwen2.5-Omni-3B --recipe configs/omni/omnizip.yaml --num_images 1 --audio_sec 4.0
+recipe:
+  # Stage: Cross-tower Frontend (observes Audio Encoder/Projector -> prunes Vision Projector)
+  - method: omnizip
+    keep_ratio: 0.5
+    num_bins: 8
+    audio_weight: 0.6
+    merge_dropped: true

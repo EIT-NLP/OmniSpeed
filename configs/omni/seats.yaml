@@ -1,0 +1,11 @@
+# Omni Multi-Stage Compression: SEATS (Stage-Adaptive Token Selection, Compatible with Qwen2.5/3-Omni)
+# Usage:
+#   omnispeed profile --model /path/to/Qwen2.5-Omni-3B --recipe configs/omni/seats.yaml --num_images 1 --audio_sec 4.0
+recipe:
+  # Stage: Cross-stage (Vision/Audio Projector frontend -> LLM mid_layer=1 -> LLM withdraw_layer=3)
+  - method: seats
+    frontend_keep_ratio: 0.75
+    mid_keep_ratio: 0.5
+    withdraw_keep_ratio: 0.25
+    mid_layer: 1
+    withdraw_layer: 3

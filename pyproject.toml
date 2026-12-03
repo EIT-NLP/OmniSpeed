@@ -1,40 +1,88 @@
 [build-system]
-requires = ["setuptools==83.0.0", "wheel==0.47.0"]
+requires = ["setuptools>=77.0.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "omnispeed"
-version = "0.1.0"
-description = "Multimodal LLM compression research, evaluation, and training framework."
+version = "1.0.0"
+description = "A Unified Framework for Accelerating Multimodal Large Language Models."
 readme = "README.md"
-requires-python = ">=3.11,<3.12"
+requires-python = ">=3.10"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
+authors = [
+    { name = "The OmniSpeed Authors" },
+]
+keywords = [
+    "multimodal",
+    "mllm",
+    "vlm",
+    "compression",
+    "token-pruning",
+    "quantization",
+    "kv-cache",
+    "inference-acceleration",
+    "pytorch",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 dependencies = [
-    "PyYAML==6.0.3",
-    "typing_extensions==4.15.0",
+    "PyYAML>=6.0",
+    "typing_extensions>=4.10",
 ]
 
+[project.urls]
+Homepage = "https://github.com/EIT-NLP/OmniSpeed"
+Repository = "https://github.com/EIT-NLP/OmniSpeed"
+Documentation = "https://github.com/EIT-NLP/OmniSpeed/tree/main/docs"
+Issues = "https://github.com/EIT-NLP/OmniSpeed/issues"
+
 [project.optional-dependencies]
-qwen3-vl = [
-    "transformers==4.57.3",
-    "qwen-vl-utils==0.0.14",
+hf = [
+    "transformers>=4.57.0,<4.58.0",
+    "accelerate>=1.0.0",
+    "qwen-vl-utils>=0.0.8",
+]
+qwen = [
+    "transformers>=4.57.0,<4.58.0",
+    "accelerate>=1.0.0",
+    "qwen-vl-utils>=0.0.8",
+]
+audio = [
+    "soundfile>=0.12.0",
+    "librosa>=0.10.0",
+]
+logging = [
+    "wandb>=0.17.0",
+    "swanlab>=0.3.0",
+]
+dev = [
+    "pytest>=8.0",
+    "build>=1.2.0",
 ]
 
 [project.scripts]
 omnispeed = "omnispeed.cli.main:main"
 
 [project.entry-points."lmms_eval.models"]
-omnispeed = "omnispeed.integrations.lmms_eval.plugin:get_model_manifests"
+omnispeed = "omnispeed.integrations.lmms_eval:get_lmms_eval_manifest"
 
 [tool.setuptools.packages.find]
 include = ["omnispeed*"]
 
 [tool.setuptools.package-data]
-"omnispeed.compressors.comparison" = ["LICENSE", "NOTICE.md"]
+omnispeed = ["presets/*.json", "presets/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
-    "gpu: opt-in tests that require a real CUDA model runtime",
+    "gpu: opt-in tests that require a CUDA GPU and model weights",
 ]

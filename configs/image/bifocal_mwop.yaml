@@ -1,0 +1,16 @@
+# Flagship Image Multi-Action Composition: Bifocal (Cross-Stage Token Pruning) + MWOP (LLM Sublayer Skip)
+# Usage:
+#   omnispeed profile --model /path/to/Qwen2.5-VL-3B-Instruct --recipe configs/image/bifocal_mwop.yaml --num_images 1 --compare baseline,full
+recipe:
+  # Stage: Cross-stage (ViT attention signal -> Projector coarse pruning -> LLM fine pruning)
+  - method: bifocal
+    s1_frac: 0.5
+    coarse_frac: 0.35
+    k_frac: 0.75
+
+  # Stage: LLM (binds `llm.layer.<idx>.attn` and `llm.layer.<idx>.ffn` sublayers)
+  - method: mwop
+    v2v:
+      2: [0, 1]
+    ffn_vision:
+      2: [0, 1, 2, 3]
