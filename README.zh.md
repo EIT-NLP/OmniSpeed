@@ -17,6 +17,12 @@
   💬 <a href="docs/assets/community-qr.jpg">交流群</a>
 </p>
 
+<p align="center">
+  <a href="docs/assets/omnispeed-feature.pdf">
+    <img src="docs/assets/omnispeed-feature.png" alt="OmniSpeed 能力总览：跨模态、压缩位置与压缩动作的组合压缩，以及支持的架构、硬件高效执行与研究工具链。" width="100%">
+  </a>
+</p>
+
 ## 🔥 最新进展
 
 - **[2026.12.03]** 🎉 **OmniSpeed v1.0.0 正式发布！** 本次版本完成了框架全面重构，提供更简洁的统一入口 `omnispeed.apply(model, recipe)`，覆盖 **Prune**（含 `TokenPrune` 与 `KVPrune`）、**Skip**、**Replace** 与 **Quant** 四类压缩动作，新增支持 `Qwen3.5 / Qwen3.8` 混合架构、`Qwen3-Omni-MoE` 与流式多模态推理，共内置 **88 项压缩方法与诊断探针**。旧版 v0.1.0 已归档至 `legacy/v0.1.0` 分支。

@@ -696,3 +696,52 @@ def test_snapkv_fastv_probes_and_bifocal_math() -> None:
         omnispeed.bind(spec_t, [SnapKVPruner(site="llm.layer[1].attn")], workload="train")
 
 
+def test_layout_graph_project_mass_conserves_across_restore() -> None:
+    """Mass-conserving extensive signal projection across one-to-many `ToMe` Restore + `2x2` projector merge."""
+    g = LayoutGraph()
+    dev = torch.device("cpu")
+    m0 = ModalityMap.for_text_only(domain="vision_image", version=0, batch_size=1, seq_len=4, device=dev)
+    m1 = ModalityMap.for_text_only(domain="vision_image", version=1, batch_size=1, seq_len=3, device=dev)
+    m2 = ModalityMap.for_text_only(domain="vision_image", version=2, batch_size=1, seq_len=4, device=dev)
+    mp = ModalityMap.for_text_only(domain="projector", version=0, batch_size=1, seq_len=2, device=dev)
+    for mm in (m0, m1, m2, mp):
+        g.register_map(mm)
+    # ToMe merges patch {0, 1} -> cluster 0, keeps patch 2 -> 1, patch 3 -> 2:
+    g.add_edge(
+        LayoutDelta(
+            src_domain="vision_image", src_version=0, dst_domain="vision_image", dst_version=1,
+            num_in=4, num_out=3, old_to_new=torch.tensor([0, 0, 1, 2]),
+            status=torch.zeros(4, dtype=torch.int8), rep_old=torch.tensor([0, 2, 3]),
+        )
+    )
+    # Restore broadcasts cluster 0 -> {0, 1} (multiplicity m_0 = 2), cluster 1 -> {2} (m_1 = 1), cluster 2 -> {3} (m_2 = 1);
+    # matches real `ModalityMap.apply_restore` where `num_in == anc.num_tokens == 4` while `new_to_old` indexes `[0, 3)`:
+    g.add_edge(
+        LayoutDelta(
+            src_domain="vision_image", src_version=1, dst_domain="vision_image", dst_version=2,
+            num_in=4, num_out=4, old_to_new=torch.arange(4, dtype=torch.int64),
+            status=torch.zeros(4, dtype=torch.int8), rep_old=torch.arange(4, dtype=torch.int64),
+            new_to_old=torch.tensor([0, 0, 1, 2]), restore_from_node=("vision_image", 0),
+        )
+    )
+    # Projector merges {0, 2} -> bin 0 and {1, 3} -> bin 1:
+    g.add_edge(
+        LayoutDelta(
+            src_domain="vision_image", src_version=2, dst_domain="projector", dst_version=0,
+            num_in=4, num_out=2, old_to_new=torch.tensor([0, 1, 0, 1]),
+            status=torch.zeros(4, dtype=torch.int8), rep_old=torch.tensor([0, 1]),
+        )
+    )
+
+    # `compose_path` still rejects crossing Restore, while `project_mass` splits cluster 0 evenly (6.0 -> 3.0 + 3.0):
+    with pytest.raises(ConfigValidationError, match="Restore"):
+        g.compose_path("vision_image", 1, "projector", 0)
+    mass_v1 = torch.tensor([6.0, 2.0, 4.0], dtype=torch.float32)
+    mass_restored = g.project_mass("vision_image", 1, mass_v1, target_domain="vision_image", target_version=2)
+    torch.testing.assert_close(mass_restored, torch.tensor([3.0, 3.0, 2.0, 4.0]))
+    mass_proj = g.project_mass("vision_image", 1, mass_v1, target_domain="projector", target_version=0)
+    torch.testing.assert_close(mass_proj, torch.tensor([5.0, 7.0]))
+    assert torch.isclose(mass_proj.sum(), mass_v1.sum())
+
+
+

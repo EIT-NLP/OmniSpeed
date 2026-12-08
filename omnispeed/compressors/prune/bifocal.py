@@ -168,6 +168,8 @@ class BifocalPruner(Compressor):
     def on_request_start(self, ctx: RequestContext) -> None:
         st = ctx.state_for(self)
         st.clear()
+        if ctx.phase not in self.phases:
+            return
         thw = ctx.raw_inputs.get("image_grid_thw")
         if isinstance(thw, torch.Tensor) and thw.numel() >= 3:
             rows = [(int(r[0]), int(r[1]), int(r[2])) for r in thw.detach().cpu().tolist()]  # check_public: allow-cold-sync
@@ -520,9 +522,21 @@ class BifocalPruner(Compressor):
         *,
         src_domain: str = "vision_image",
     ) -> torch.Tensor:
-        delta = ctx.compose_path(
-            src_domain, vit_ver, ctx.modality_map.domain, ctx.modality_map.version
-        )
+        try:
+            delta = ctx.compose_path(
+                src_domain, vit_ver, ctx.modality_map.domain, ctx.modality_map.version
+            )
+        except ConfigValidationError:
+            # Signal was captured inside a temporary merge bubble (e.g. ToMe before Restore):
+            # project with strict mass conservation (A_c / m_c across Restore, then sum into 2x2 projector bins).
+            projected = ctx.project_mass(
+                src_domain,
+                vit_ver,
+                vit_sig.to(device=dev, dtype=torch.float32),
+                ctx.modality_map.domain,
+                ctx.modality_map.version,
+            )
+            return projected[:n_proj]
         valid = delta.old_to_new.to(dev) >= 0
         safe_dst = torch.where(valid, delta.old_to_new.to(dev), torch.full_like(delta.old_to_new.to(dev), n_proj))
         vals = torch.where(valid, vit_sig.to(device=dev, dtype=torch.float32), 0.0)

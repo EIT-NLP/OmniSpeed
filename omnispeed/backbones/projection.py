@@ -364,9 +364,22 @@ class FusedProjection(nn.Module):
 
         if self._backend is not None:
             if not self._backend.supports_row_slice:
-                if in_sel is not None:
-                    raise BackendCapabilityError(f"Fused backend {self._backend.scheme!r} does not support input column slicing.")
-                parts = self.forward_split(x, prefer_ref=prefer_ref)
+                if out_sel is not None and int(out_sel.shape[0]) == 0:
+                    return x.new_zeros((*x.shape[:-1], 0))
+                if in_sel is None:
+                    m_out = self.member_forward(member, x, prefer_ref=prefer_ref)
+                    return m_out.index_select(-1, out_sel.to(dev)) if out_sel is not None else m_out
+                if int(in_sel.shape[0]) == 0:
+                    return self._backend(x, in_sel=in_sel, out_sel=eff_rows, x_is_compact=x_is_compact, prefer_ref=prefer_ref)
+                i_idx = in_sel.to(device=dev, dtype=torch.int64)
+                if x_is_compact:
+                    x_eff = x.new_zeros((*x.shape[:-1], self._backend.in_features))
+                    x_eff.index_copy_(-1, i_idx, x)
+                else:
+                    col_m = x.new_zeros(self._backend.in_features)
+                    col_m.index_fill_(0, i_idx, 1.0)
+                    x_eff = x * col_m
+                parts = self.forward_split(x_eff, prefer_ref=prefer_ref)
                 m_out = parts[self.member_names.index(member)]
                 return m_out.index_select(-1, out_sel.to(dev)) if out_sel is not None else m_out
             return self._backend(x, in_sel=in_sel, out_sel=eff_rows, x_is_compact=x_is_compact, prefer_ref=prefer_ref)

@@ -230,6 +230,73 @@ class LayoutGraph:
             acc = LayoutDelta.compose(acc, step)
         return acc
 
+    def project_mass(
+        self,
+        src_domain: str,
+        src_version: int,
+        values: torch.Tensor,
+        *,
+        target_domain: str,
+        target_version: int | None = None,
+    ) -> torch.Tensor:
+        """Project an extensive 1D mass tensor along lineage edges, conserving total mass across `Restore` boundaries.
+
+        Along many-to-one `Select/Merge` edges, sums source mass into each destination slot.
+        Along one-to-many `Restore` edges (`new_to_old` present), evenly splits each cluster's mass
+        across its restored multiplicity (`A_c / m_c`, zero-sync via tail sentinel slot) so total mass is conserved.
+        """
+        dst_ver = self.latest_version(target_domain) if target_version is None else target_version
+        start = (src_domain, src_version)
+        goal = (target_domain, dst_ver)
+        cur = values.reshape(-1).to(dtype=torch.float32)
+        dev = cur.device
+        if start == goal:
+            return cur
+
+        queue: deque[tuple[tuple[str, int], list[LayoutDelta]]] = deque([(start, [])])
+        visited: set[tuple[str, int]] = {start}
+        found_edges: list[LayoutDelta] | None = None
+
+        while queue:
+            curr, path = queue.popleft()
+            for edge in self._edges.get(curr, ()):
+                nxt = (edge.dst_domain, edge.dst_version)
+                next_path = [*path, edge]
+                if nxt == goal:
+                    found_edges = next_path
+                    queue.clear()
+                    break
+                if nxt not in visited:
+                    visited.add(nxt)
+                    queue.append((nxt, next_path))
+
+        if found_edges is None:
+            raise ConfigValidationError(
+                f"Cannot project mass from ({src_domain!r}, v{src_version}) to "
+                f"({target_domain!r}, v{dst_ver}); no directed lineage path exists."
+            )
+
+        for edge in found_edges:
+            if edge.restore_from_node is not None and edge.new_to_old is not None:
+                n_src = int(cur.shape[0])
+                n2o = edge.new_to_old.to(device=dev, dtype=torch.int64)
+                valid = (n2o >= 0) & (n2o < n_src)
+                safe_src = torch.where(valid, n2o, torch.full_like(n2o, n_src))
+                ones = torch.where(valid, torch.ones_like(n2o, dtype=torch.float32), 0.0)
+                counts = torch.zeros(n_src + 1, dtype=torch.float32, device=dev).scatter_add(0, safe_src, ones)
+                per_src = torch.zeros(n_src + 1, dtype=torch.float32, device=dev)
+                per_src[:n_src] = cur / counts[:n_src].clamp(min=1.0)
+                cur = torch.where(valid, per_src.index_select(0, safe_src), 0.0)
+            else:
+                o2n = edge.old_to_new.to(device=dev, dtype=torch.int64)
+                valid = (o2n >= 0) & (o2n < edge.num_out)
+                safe_dst = torch.where(valid, o2n, torch.full_like(o2n, edge.num_out))
+                vals = torch.where(valid, cur, 0.0)
+                cur = torch.zeros(edge.num_out + 1, dtype=torch.float32, device=dev).scatter_add(0, safe_dst, vals)[
+                    : edge.num_out
+                ]
+        return cur
+
 
 def resolve_positions(
     graph: LayoutGraph,

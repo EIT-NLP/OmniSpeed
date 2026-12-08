@@ -17,6 +17,12 @@ English | [简体中文](README.zh.md)
   💬 <a href="docs/assets/community-qr.jpg">Community</a>
 </p>
 
+<p align="center">
+  <a href="docs/assets/omnispeed-feature.pdf">
+    <img src="docs/assets/omnispeed-feature.png" alt="OmniSpeed overview: composable compression across modalities, compression sites, and compression actions, with architecture support, hardware-efficient execution, and research tools." width="100%">
+  </a>
+</p>
+
 ## 🔥 Latest News
 
 - **[2026.12.03]** 🎉 **OmniSpeed v1.0.0 is released!** This major release features a comprehensive framework overhaul with a streamlined `omnispeed.apply(model, recipe)` interface across four compression action categories: **Prune** (`TokenPrune` & `KVPrune`), **Skip**, **Replace**, and **Quant**. It adds support for `Qwen3.5 / Qwen3.8` hybrid architectures, `Qwen3-Omni-MoE`, and streaming multimodal inference, with **88 built-in compression methods and diagnostic probes**. The previous v0.1.0 release is archived on the `legacy/v0.1.0` branch.

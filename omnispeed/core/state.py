@@ -413,6 +413,19 @@ class SiteContext:
     ) -> Any:
         return self._request_state.layout_graph.compose_path(src_domain, src_version, dst_domain, dst_version)
 
+    def project_mass(
+        self,
+        src_domain: str,
+        src_version: int,
+        values: torch.Tensor,
+        dst_domain: str,
+        dst_version: int | None = None,
+    ) -> torch.Tensor:
+        """Project an extensive 1D mass tensor along lineage edges (mass-conserving across `Restore`)."""
+        return self._request_state.layout_graph.project_mass(
+            src_domain, src_version, values, target_domain=dst_domain, target_version=dst_version
+        )
+
     def get_signal(self, key: SignalKey[Any] | AttnScoreQuery) -> Any:
         lookup = (self._call_key, self._site, key)
         if lookup not in self._request_state.signals:

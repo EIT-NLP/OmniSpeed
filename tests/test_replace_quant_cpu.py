@@ -7,6 +7,7 @@ from __future__ import annotations
 import pytest
 import torch
 from torch import nn
+from torch.nn import functional as F
 
 import omnispeed
 from omnispeed.backbones.projection import FusedProjection, SubProjectionView
@@ -331,11 +332,41 @@ def test_w4g128_canonical_fusion_abce_humming_and_six_stage_reverse_recipe() -> 
     assert rt_c == tuple(range(rt_c[0], rt_c[0] + len(rt_c)))
     assert len(ro) == 14
 
-    # 3. Collaborator `Humming` bridge contracts (deterministic `(0, B_max]` config, `adopt`, & SM89+ gate):
-    gu_cfg = humming_bridge.build_humming_deterministic_configs(37888, 3584, b_max=48, sm_arch=(9, 0))
-    dn_cfg = humming_bridge.build_humming_deterministic_configs(3584, 18944, b_max=48, sm_arch=(9, 0))
-    assert len(gu_cfg) == 1 and gu_cfg[0]["range"] == (0, 48) and gu_cfg[0]["block_n"] == 64 and not gu_cfg[0]["use_f16_accum"]
-    assert dn_cfg[0]["block_n"] == 32 and dn_cfg[0]["use_wgmma"]
+    # 3. Collaborator `Humming` bridge contracts (deterministic `(0, 1]` H20/SM120 tuning, interval split, dense-mask fallback, `adopt`, & SM89+ gate):
+    gu_cfg = humming_bridge.build_humming_deterministic_configs(37888, 3584, b_max=1, sm_arch=(9, 0), num_sms=78)
+    dn_cfg = humming_bridge.build_humming_deterministic_configs(3584, 18944, b_max=1, sm_arch=(9, 0), num_sms=78)
+    sm120_cfg = humming_bridge.build_humming_deterministic_configs(4608, 3584, b_max=1, sm_arch=(12, 0), num_sms=188)
+    assert len(gu_cfg) == 1 and gu_cfg[0]["range"] == (0, 1) and gu_cfg[0]["block_shape"] == (8, 256, 128)
+    assert gu_cfg[0]["warp_shape"] == (8, 64, 128) and gu_cfg[0]["num_stages"] == 3
+    assert gu_cfg[0]["use_batch_invariant"] and not gu_cfg[0]["use_stream_k"] and not gu_cfg[0]["use_f16_accum"]
+    assert not gu_cfg[0]["use_tma"] and not gu_cfg[0]["use_warp_spec"] and not gu_cfg[0]["use_mbarrier"]
+    assert dn_cfg[0]["block_shape"] == (8, 128, 128) and dn_cfg[0]["warp_shape"] == (8, 32, 128) and dn_cfg[0]["num_stages"] == 5
+    assert sm120_cfg[0]["block_shape"][2] == sm120_cfg[0]["warp_shape"][2] and not sm120_cfg[0]["use_stream_k"]
+
+    base_iv = [[0, 16, {"block_shape": [16, 64, 64], "warp_shape": [16, 32, 64], "num_stages": 3, "num_sms": 78}], [16, 1024, {"block_shape": [32, 64, 64]}]]
+    ov_h20 = humming_bridge.apply_m1_tuning_override_to_intervals(base_iv, out_features=4608, in_features=3584, sm_arch=(9, 0), num_sms=78)
+    assert len(ov_h20) == 3 and ov_h20[0][:2] == [0, 1] and ov_h20[1][:2] == [1, 16] and ov_h20[2][:2] == [16, 1024]
+    assert ov_h20[0][2]["block_shape"] == [8, 128, 128] and ov_h20[0][2]["num_stages"] == 5 and not ov_h20[0][2]["use_tma"]
+    ov_sm120 = humming_bridge.apply_m1_tuning_override_to_intervals(base_iv, out_features=4608, in_features=3584, sm_arch=(12, 0), num_sms=188)
+    assert len(ov_sm120) == 2 and ov_sm120[0][:2] == [0, 16]  # SM120 preserves official batch-invariant intervals unless overridden!
+
+    # Dense-mask MWOP fallback on non-slicing backends (`_AdoptedExternalBackend` & `FusedProjection` 1-GEMM dedup):
+    lin_raw = nn.Linear(16, 24, bias=True)
+    ext_bk = humming_bridge._AdoptedExternalBackend(lin_raw, 16, 24)
+    x_dm = torch.randn(2, 3, 16)
+    in_s = torch.tensor([1, 3, 7, 12])
+    out_s = torch.tensor([2, 5, 11, 20])
+    y_dm_c = ext_bk(x_dm.index_select(-1, in_s), in_sel=in_s, out_sel=out_s, x_is_compact=True)
+    y_dm_f = ext_bk(x_dm, in_sel=in_s, out_sel=out_s, x_is_compact=False)
+    y_dm_ref = F.linear(x_dm.index_select(-1, in_s), lin_raw.weight[out_s][:, in_s], lin_raw.bias[out_s])
+    torch.testing.assert_close(y_dm_c, y_dm_ref, rtol=1e-5, atol=1e-5)
+    torch.testing.assert_close(y_dm_f, y_dm_ref, rtol=1e-5, atol=1e-5)
+    fused_ext = FusedProjection(member_names=("gate_proj", "up_proj"), split_sizes=(12, 12), backend=ext_bk)
+    g_e = fused_ext.member_forward("gate_proj", x_dm, out_sel=torch.tensor([1, 4, 9]))
+    u_e = fused_ext.member_forward("up_proj", x_dm, out_sel=torch.tensor([1, 4, 9]))
+    assert fused_ext.call_count == 1  # Dense-mask `out_sel` still deduplicates fused `gate + up` into 1 GEMM!
+    assert g_e.shape == (2, 3, 3) and u_e.shape == (2, 3, 3)
+
     mock_hum = nn.Sequential()
     mock_hum.add_module("qkv_proj", nn.Linear(8, 24))
     adopted = humming_bridge.adopt(mock_hum)
